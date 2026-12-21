@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">SiryxCleaner</string>
+    <string name="creator_name">Prince Simbi</string>
+    <string name="a11y_description">Permet à SiryxCleaner (créé par Prince Simbi) d\'appuyer automatiquement sur « Vider le cache » dans les réglages Android. SiryxCleaner ne lit et n\'envoie aucun contenu de ton écran.</string>
+</resources>

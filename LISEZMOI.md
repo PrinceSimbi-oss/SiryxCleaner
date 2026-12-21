@@ -1,0 +1,31 @@
+# SiryxCleaner — nettoyeur Android 13+
+**Créé par Prince Simbi** · © 2026 Prince Simbi
+
+## Installer sur ton téléphone
+1. Installe **Android Studio** puis ouvre-le.
+2. **File → Open** → choisis le dossier `SiryxCleaner` (celui qui contient `settings.gradle.kts`).
+3. Attends la fin de « Gradle sync » (1re fois : plusieurs centaines de Mo). Accepte « Update Gradle / AGP » si proposé.
+4. Branche ton téléphone (Débogage USB) et clique sur ▶ **Run**, ou **Build → Build APK(s)** puis installe `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Nouveautés de la version 2.0
+- **Renommée SiryxCleaner**, signature « Prince Simbi » : écran d'accueil, écran « À propos », notification, description d'accessibilité et métadonnée du manifest.
+- **Analyse « Autres »** : répartition complète du stockage (applis, données, cache, photos, vidéos, audio, documents) et ce qui reste d'inexpliqué, avec nettoyage de :
+  fichiers temporaires (.tmp, .bak, .old, téléchargements interrompus), miniatures et caches cachés (.thumbnails, .cache), journaux (.log, .dmp), dossiers vides, installateurs APK, archives de +50 Mo, vieux téléchargements (+60 jours) et restes d'applis désinstallées (Android/media).
+  Les catégories sans risque sont cochées par défaut ; APK, archives et téléchargements restent à cocher toi-même. Confirmation avant toute suppression.
+- Liste des **dossiers les plus lourds** du stockage.
+- Interface refaite : thème sombre violet/cyan, anneau en dégradé, cartes modernes, icône adaptative.
+
+## Autorisations
+Photos/vidéos/audios, accès à l'utilisation, accessibilité (nettoyage du cache 1 clic), notifications, et **accès à tous les fichiers** (pour l'analyse « Autres »). Aucune permission Internet : rien ne quitte le téléphone.
+
+## Limites d'Android (valables pour toutes les applis de nettoyage)
+- Une part de « Autres / Système » appartient à Android (système, mises à jour, données protégées de `Android/data`) : aucune appli ne peut la supprimer. SiryxCleaner supprime tout ce qui est réellement accessible.
+- Le cache des autres applis ne se vide qu'avec l'accessibilité (clics automatiques).
+- Pas de « boost RAM » : Android gère la mémoire seul.
+- Si tu publies sur le Play Store, l'accès à tous les fichiers demande une justification à Google ; en APK installé directement, pas de problème.
+
+## Compiler sans Android Studio (GitHub Actions)
+1. Crée un compte sur github.com, puis un nouveau dépôt « SiryxCleaner ».
+2. « Add file → Upload files » : envoie TOUT le contenu du dossier SiryxCleaner (y compris le dossier `.github`), puis « Commit changes ».
+3. Onglet **Actions** : la compilation démarre seule (5 à 10 min).
+4. Clique sur la compilation terminée, section **Artifacts** : télécharge `SiryxCleaner-APK`, décompresse, installe `app-debug.apk`.
