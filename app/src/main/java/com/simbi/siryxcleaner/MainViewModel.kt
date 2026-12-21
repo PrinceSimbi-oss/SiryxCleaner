@@ -277,7 +277,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         message = "${uris.size} élément(s) supprimé(s)."
     }
 
-    fun setWaTree(uri: Uri) {
+    fun saveWaTree(uri: Uri) {
         val id = DocumentsContract.getTreeDocumentId(uri)
         if (!id.endsWith("Android/media")) {
             message = "Mauvais dossier. Ouvre « Android », puis « media », puis « Utiliser ce dossier »."
@@ -322,7 +322,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun setReminder(on: Boolean) {
+    fun updateReminder(on: Boolean) {
         reminder = on
         prefs.edit().putBoolean("reminder", on).apply()
         val wm = WorkManager.getInstance(ctx)

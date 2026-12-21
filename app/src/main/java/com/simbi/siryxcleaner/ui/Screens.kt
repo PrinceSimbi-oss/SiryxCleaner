@@ -98,7 +98,7 @@ fun SiryxApp(vm: MainViewModel) {
     ) { vm.refreshState() }
     val treeLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
-    ) { uri -> if (uri != null) vm.setWaTree(uri) }
+    ) { uri -> if (uri != null) vm.saveWaTree(uri) }
 
     var pending by remember { mutableStateOf<Set<Uri>>(emptySet()) }
     val deleteLauncher = rememberLauncherForActivityResult(
@@ -308,7 +308,7 @@ private fun HomeScreen(vm: MainViewModel, a: Actions) {
                     }
                     Switch(checked = vm.reminder, onCheckedChange = { on ->
                         if (on && !vm.hasNotif) a.askNotif()
-                        vm.setReminder(on)
+                        vm.updateReminder(on)
                     })
                 }
             }
