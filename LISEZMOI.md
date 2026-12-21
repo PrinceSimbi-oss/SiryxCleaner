@@ -25,7 +25,7 @@ Photos/vidéos/audios, accès à l'utilisation, accessibilité (nettoyage du cac
 - Si tu publies sur le Play Store, l'accès à tous les fichiers demande une justification à Google ; en APK installé directement, pas de problème.
 
 ## Compiler sans Android Studio (GitHub Actions)
-1. Crée un compte sur github.com, puis un nouveau dépôt « SiryxCleaner ».
-2. « Add file → Upload files » : envoie TOUT le contenu du dossier SiryxCleaner (y compris le dossier `.github`), puis « Commit changes ».
-3. Onglet **Actions** : la compilation démarre seule (5 à 10 min).
-4. Clique sur la compilation terminée, section **Artifacts** : télécharge `SiryxCleaner-APK`, décompresse, installe `app-debug.apk`.
+1. Ouvre le dépôt [PrinceSimbi-oss/SiryxCleaner](https://github.com/PrinceSimbi-oss/SiryxCleaner).
+2. Dans l'onglet **Actions**, sélectionne **Build SiryxCleaner APK** et ouvre la dernière exécution terminée avec succès.
+3. Dans **Artifacts**, télécharge `SiryxCleaner-APK`, décompresse l'archive et installe `app-debug.apk`.
+4. Le workflow vérifie que le fichier existe à `app/build/outputs/apk/debug/app-debug.apk` avant de publier l'artefact. Celui-ci reste téléchargeable pendant 30 jours.

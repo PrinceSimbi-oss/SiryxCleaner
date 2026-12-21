@@ -15,7 +15,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,6 +36,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -55,6 +61,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -316,6 +324,13 @@ private fun HomeScreen(vm: MainViewModel, a: Actions) {
 @Composable
 private fun Hero(vm: MainViewModel) {
     val f by animateFloatAsState(vm.storage.usedFraction, tween(900), label = "ring")
+    val haloTransition = rememberInfiniteTransition(label = "storage-halo")
+    val haloAlpha by haloTransition.animateFloat(
+        initialValue = 0.12f,
+        targetValue = 0.30f,
+        animationSpec = infiniteRepeatable(tween(2200), repeatMode = RepeatMode.Reverse),
+        label = "storage-halo-alpha"
+    )
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -333,17 +348,29 @@ private fun Hero(vm: MainViewModel) {
             TextButton(onClick = { vm.screen = Screen.ABOUT }) { Text("À propos") }
         }
         Spacer(Modifier.height(16.dp))
-        Ring(f, Modifier.size(230.dp)) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    "${(vm.storage.usedFraction * 100).roundToInt()} %",
-                    style = MaterialTheme.typography.displayMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "${formatBytes(vm.storage.used)} / ${formatBytes(vm.storage.total)}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        Box(Modifier.size(250.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(250.dp)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(Cyan.copy(alpha = haloAlpha), Violet.copy(alpha = haloAlpha * 0.35f), Color.Transparent)
+                        ),
+                        CircleShape
+                    )
+            )
+            Ring(f, Modifier.size(230.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        "${(vm.storage.usedFraction * 100).roundToInt()} %",
+                        style = MaterialTheme.typography.displayMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "${formatBytes(vm.storage.used)} / ${formatBytes(vm.storage.total)}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
         Spacer(Modifier.height(16.dp))
