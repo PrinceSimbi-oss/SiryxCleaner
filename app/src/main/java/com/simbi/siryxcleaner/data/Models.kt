@@ -3,9 +3,14 @@ package com.simbi.siryxcleaner.data
 import android.net.Uri
 import java.util.Locale
 
-data class StorageInfo(val total: Long, val free: Long) {
-    val used: Long get() = total - free
-    val usedFraction: Float get() = if (total <= 0L) 0f else used.toFloat() / total
+data class StorageInfo(
+    val total: Long,
+    val free: Long,
+    val source: String = "StatFs",
+    val cacheIncludedInFree: Boolean = false
+) {
+    val used: Long get() = (total - free).coerceIn(0L, total.coerceAtLeast(0L))
+    val usedFraction: Float get() = if (total <= 0L) 0f else (used.toFloat() / total).coerceIn(0f, 1f)
 }
 
 data class RamInfo(val total: Long, val free: Long) {
@@ -45,12 +50,12 @@ data class WaCategory(val name: String, val files: List<WaFile>) {
 }
 
 fun formatBytes(b: Long): String {
-    if (b < 1024) return "$b o"
+    if (b < 1000) return "$b o"
     val units = arrayOf("Ko", "Mo", "Go", "To")
     var v = b.toDouble()
     var i = -1
-    while (v >= 1024 && i < units.lastIndex) {
-        v /= 1024
+    while (v >= 1000 && i < units.lastIndex) {
+        v /= 1000
         i++
     }
     val pattern = if (v >= 100) "%.0f %s" else "%.1f %s"
@@ -79,11 +84,19 @@ data class StorageBreakdown(
     val images: Long,
     val videos: Long,
     val audio: Long,
-    val documents: Long
+    val documents: Long,
+    val cacheIncludedInFree: Boolean = false,
+    val packagesScanned: Int = 0,
+    val packagesSkipped: Int = 0,
+    val externalStatsAvailable: Boolean = false
 ) {
-    val known: Long get() = apps + appData + cache + images + videos + audio + documents
-    /** Ce qu'Android appelle « Autres / Système » : l'espace utilisé que rien d'autre n'explique. */
-    val unexplained: Long get() = (used - known).coerceAtLeast(0L)
+    /** If Android's displayed free space already discounts caches, don't count them as occupied. */
+    val known: Long get() = apps + appData + (if (cacheIncludedInFree) 0L else cache) + images + videos + audio + documents
+    val variance: Long get() = used - known
+    /** A positive remainder is unattributed, not necessarily junk or system files. */
+    val unexplained: Long get() = variance.coerceAtLeast(0L)
+    /** A negative remainder usually means overlapping or differently scoped categories. */
+    val overlap: Long get() = (-variance).coerceAtLeast(0L)
 }
 
 enum class JunkType(

@@ -125,8 +125,9 @@ fun OtherScreen(vm: MainViewModel, a: Actions) {
                 ).filter { it.bytes > 0L }
                 GlassCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Ce qui remplit ton stockage", fontWeight = FontWeight.Bold)
-                        StackedBar(slices.map { (it.bytes.toFloat() / maxOf(1L, b.total)) to it.color })
+                        Text("Répartition estimée de l'espace utilisé", fontWeight = FontWeight.Bold)
+                        val chartSlices = slices.filterNot { b.cacheIncludedInFree && it.name == "Cache" }
+                        StackedBar(chartSlices.map { (it.bytes.toFloat() / maxOf(1L, b.used)) to it.color })
                         slices.forEach { sl ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(10.dp).clip(CircleShape).background(sl.color))
@@ -134,6 +135,13 @@ fun OtherScreen(vm: MainViewModel, a: Actions) {
                                 Text(sl.name, Modifier.weight(1f))
                                 Text(formatBytes(sl.bytes), fontWeight = FontWeight.SemiBold)
                             }
+                        }
+                        if (b.cacheIncludedInFree) {
+                            Text(
+                                "Le cache est mesuré séparément; Android le considère déjà comme récupérable dans sa mesure de libre.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -143,19 +151,32 @@ fun OtherScreen(vm: MainViewModel, a: Actions) {
                 GlassCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            "${formatBytes(b.unexplained)} « Autres / Système »",
+                            if (b.overlap > 0L) "Recouvrement estimé : ${formatBytes(b.overlap)}"
+                            else "Non attribué : ${formatBytes(b.unexplained)}",
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.secondary,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "C'est l'espace que ni les applis, ni les photos, ni les vidéos n'expliquent : " +
-                                "système Android, mises à jour, bases de données des applis, miniatures, " +
-                                "journaux, fichiers temporaires et restes d'applis désinstallées. " +
-                                "Une partie appartient au système et ne peut pas être supprimée par une appli ; " +
-                                "SiryxCleaner nettoie tout le reste ci-dessous.",
+                            if (b.overlap > 0L) {
+                                "Les catégories relevées dépassent la mesure globale. Des compteurs du système peuvent se recouper ou " +
+                                    "être mis à jour à des moments différents : ne les additionne pas et ne considère pas cet écart " +
+                                    "comme un volume supprimable."
+                            } else {
+                                "Cette valeur est un résidu d'estimation, pas une liste de fichiers supprimables. Elle peut inclure " +
+                                    "Android, ses mises à jour, des données privées, les autres profils et les métadonnées du stockage."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            if (b.externalStatsAvailable && b.packagesSkipped == 0) {
+                                "Mesure basée sur les statistiques Android du volume et des applications (${b.packagesScanned} applis)."
+                            } else {
+                                "Inventaire partiel : ${b.packagesScanned} applis mesurées, ${b.packagesSkipped} ignorées; les statistiques système complètes du stockage partagé ne sont pas disponibles."
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline
                         )
                     }
                 }
@@ -363,7 +384,7 @@ fun AboutScreen(vm: MainViewModel) {
                     fontWeight = FontWeight.ExtraBold
                 )
             }
-            item { Text("Version 2.0", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text("Version 2.1", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             item {
                 GlassCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {

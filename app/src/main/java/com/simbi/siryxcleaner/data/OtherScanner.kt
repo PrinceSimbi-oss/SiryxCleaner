@@ -30,44 +30,75 @@ object OtherScanner {
 
     // ---------- Répartition du stockage ----------
 
-    fun breakdown(ctx: Context, used: Long, total: Long): StorageBreakdown {
+    fun breakdown(ctx: Context, used: Long, total: Long, cacheIncludedInFree: Boolean = false): StorageBreakdown {
         val pm = ctx.packageManager
         val ssm = ctx.getSystemService(StorageStatsManager::class.java)
         val me = Process.myUserHandle()
         var apps = 0L
         var data = 0L
         var cache = 0L
-        for (ai in pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))) {
+        var scanned = 0
+        var skipped = 0
+        val installed = pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
+        for (ai in installed) {
             try {
                 val st = ssm.queryStatsForPackage(StorageManager.UUID_DEFAULT, ai.packageName, me)
                 apps += st.appBytes
                 cache += st.cacheBytes
                 data += (st.dataBytes - st.cacheBytes).coerceAtLeast(0L)
+                scanned++
             } catch (e: Exception) {
-                // appli inaccessible
+                skipped++
             }
         }
         var img = 0L
         var vid = 0L
         var aud = 0L
         var doc = 0L
+        var externalAvailable = false
         try {
-            val proj = arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE, MediaStore.Files.FileColumns.SIZE)
-            ctx.contentResolver.query(MediaStore.Files.getContentUri("external"), proj, null, null, null)?.use { c ->
-                while (c.moveToNext()) {
-                    val size = c.getLong(1)
-                    when (c.getInt(0)) {
-                        MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE -> img += size
-                        MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO -> vid += size
-                        MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO -> aud += size
-                        else -> doc += size
+            val external = ssm.queryExternalStatsForUser(StorageManager.UUID_DEFAULT, me)
+            img = external.imageBytes
+            vid = external.videoBytes
+            aud = external.audioBytes
+            // App-owned files are already represented in StorageStats for each package.
+            // Remove them before classifying the remaining shared storage as documents/other.
+            doc = (external.totalBytes - external.appBytes - img - vid - aud).coerceAtLeast(0L)
+            externalAvailable = true
+        } catch (_: Exception) {
+            // Without usage access, retain the public MediaStore estimate but mark it partial below.
+            try {
+                val proj = arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE, MediaStore.Files.FileColumns.SIZE)
+                ctx.contentResolver.query(MediaStore.Files.getContentUri("external"), proj, null, null, null)?.use { c ->
+                    while (c.moveToNext()) {
+                        val size = c.getLong(1).coerceAtLeast(0L)
+                        when (c.getInt(0)) {
+                            MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE -> img += size
+                            MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO -> vid += size
+                            MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO -> aud += size
+                            else -> doc += size
+                        }
                     }
                 }
+            } catch (_: Exception) {
+                // No readable MediaStore snapshot; zero categories are explicitly marked partial.
             }
-        } catch (e: Exception) {
-            // pas d'accès aux médias
         }
-        return StorageBreakdown(total, used, apps, data, cache, img, vid, aud, doc)
+        return StorageBreakdown(
+            total = total,
+            used = used,
+            apps = apps,
+            appData = data,
+            cache = cache,
+            images = img,
+            videos = vid,
+            audio = aud,
+            documents = doc,
+            cacheIncludedInFree = cacheIncludedInFree,
+            packagesScanned = scanned,
+            packagesSkipped = skipped,
+            externalStatsAvailable = externalAvailable
+        )
     }
 
     // ---------- Fichiers inutiles + dossiers les plus lourds ----------

@@ -36,9 +36,30 @@ object PhoneScanner {
 
     // ---------- Infos système ----------
 
-    fun storage(): StorageInfo {
+    /** Must be called from a worker thread: StorageStatsManager may take several seconds. */
+    fun storage(ctx: Context): StorageInfo {
+        try {
+            val stats = ctx.getSystemService(StorageStatsManager::class.java)
+            val total = stats.getTotalBytes(StorageManager.UUID_DEFAULT)
+            val free = stats.getFreeBytes(StorageManager.UUID_DEFAULT)
+            if (total > 0L && free >= 0L) {
+                return StorageInfo(
+                    total = total,
+                    free = free.coerceAtMost(total),
+                    source = "Android · StorageStatsManager",
+                    cacheIncludedInFree = true
+                )
+            }
+        } catch (_: Exception) {
+            // OEM/volume implementation unavailable: fall back to the app-visible /data filesystem.
+        }
         val st = StatFs(Environment.getDataDirectory().path)
-        return StorageInfo(st.totalBytes, st.availableBytes)
+        return StorageInfo(
+            total = st.totalBytes,
+            free = st.availableBytes.coerceAtMost(st.totalBytes),
+            source = "StatFs · /data (secours)",
+            cacheIncludedInFree = false
+        )
     }
 
     fun ram(ctx: Context): RamInfo {

@@ -20,7 +20,7 @@ class ReminderWorker(private val ctx: Context, params: WorkerParameters) :
 
     @SuppressLint("MissingPermission")
     override suspend fun doWork(): Result {
-        val st = PhoneScanner.storage()
+        val st = PhoneScanner.storage(ctx)
         if (st.total <= 0L || st.usedFraction < 0.80f) return Result.success()
 
         val nm = NotificationManagerCompat.from(ctx)

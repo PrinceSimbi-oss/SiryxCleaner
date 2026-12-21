@@ -95,7 +95,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshState() {
-        storage = PhoneScanner.storage()
+        refreshStorageAsync()
         ram = PhoneScanner.ram(ctx)
         battery = PhoneScanner.battery(ctx)
         hasMedia = PhoneScanner.hasMediaAccess(ctx)
@@ -103,6 +103,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         hasA11y = PhoneScanner.isAccessibilityOn(ctx)
         hasNotif = NotificationManagerCompat.from(ctx).areNotificationsEnabled()
         hasAllFiles = OtherScanner.hasAllFiles()
+    }
+
+    private suspend fun refreshStorageNow(): StorageInfo {
+        val latest = withContext(Dispatchers.IO) { PhoneScanner.storage(ctx) }
+        storage = latest
+        return latest
+    }
+
+    private fun refreshStorageAsync() {
+        viewModelScope.launch { refreshStorageNow() }
     }
 
     fun onResumed() {
@@ -174,9 +184,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun doOther() {
         otherLoading = true
         try {
-            val st = PhoneScanner.storage()
+            val st = refreshStorageNow()
             breakdown = withContext(Dispatchers.IO) {
-                runCatching { OtherScanner.breakdown(ctx, st.used, st.total) }.getOrNull()
+                runCatching {
+                    OtherScanner.breakdown(ctx, st.used, st.total, st.cacheIncludedInFree)
+                }.getOrNull()
             }
             if (hasAllFiles) {
                 other = withContext(Dispatchers.IO) {
@@ -204,7 +216,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             message = "${done.size} éléments supprimés · ${formatBytes(done.sumOf { it.size })} libérés"
             status = ""
             busy = false
-            storage = PhoneScanner.storage()
+            refreshStorageNow()
             doOther()
         }
     }
@@ -220,7 +232,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             message = "${done.size} dossiers résiduels supprimés · ${formatBytes(done.sumOf { it.size })} libérés"
             status = ""
             busy = false
-            storage = PhoneScanner.storage()
+            refreshStorageNow()
         }
     }
 
@@ -263,7 +275,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             doOther()
             status = ""
             busy = false
-            storage = PhoneScanner.storage()
+            refreshStorageNow()
         }
     }
 
@@ -273,7 +285,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         dups = dups
             ?.map { g -> DupGroup(g.size, g.items.filterNot { it.uri in uris }) }
             ?.filter { it.items.size > 1 }
-        storage = PhoneScanner.storage()
+        refreshStorageAsync()
         message = "${uris.size} élément(s) supprimé(s)."
     }
 
@@ -305,7 +317,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             message = "${deleted.size} fichiers supprimés · ${formatBytes(deleted.sumOf { it.size })} libérés"
             status = ""
             busy = false
-            storage = PhoneScanner.storage()
+            refreshStorageNow()
         }
     }
 
@@ -318,7 +330,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 size
             }
             message = "SiryxCleaner : ${formatBytes(freed)} libérés"
-            storage = PhoneScanner.storage()
+            refreshStorageNow()
         }
     }
 

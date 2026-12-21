@@ -160,7 +160,9 @@ fun StackedBar(parts: List<Pair<Float, Color>>, modifier: Modifier = Modifier) {
         drawRect(Color(0x1FFFFFFF))
         var x = 0f
         for ((f, c) in parts) {
-            val w = size.width * f.coerceIn(0f, 1f)
+            val remaining = (size.width - x).coerceAtLeast(0f)
+            if (remaining <= 0f) break
+            val w = (size.width * f.coerceIn(0f, 1f)).coerceAtMost(remaining)
             if (w > 0f) drawRect(c, topLeft = Offset(x, 0f), size = Size(w, size.height))
             x += w
         }

@@ -4,11 +4,13 @@ package com.simbi.siryxcleaner.ui
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
+import android.os.storage.StorageManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -177,9 +179,6 @@ fun SiryxApp(vm: MainViewModel) {
 
 @Composable
 private fun HomeScreen(vm: MainViewModel, a: Actions) {
-    var showA11y by remember { mutableStateOf(false) }
-    if (showA11y) A11yHelpDialog { showA11y = false }
-
     val ctx = LocalContext.current
     val apps = vm.apps
     val cacheTotal = apps?.sumOf { it.cache } ?: 0L
@@ -192,7 +191,7 @@ private fun HomeScreen(vm: MainViewModel, a: Actions) {
         item { Hero(vm) }
         item { StatsRow(vm) }
 
-        if (!(vm.hasMedia && vm.hasUsage && vm.hasA11y && vm.hasNotif && vm.hasAllFiles)) {
+        if (!(vm.hasMedia && vm.hasUsage && vm.hasNotif && vm.hasAllFiles)) {
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
@@ -206,7 +205,6 @@ private fun HomeScreen(vm: MainViewModel, a: Actions) {
                                 Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
                             )
                         }
-                        if (!vm.hasA11y) PermRow("Accessibilité (nettoyage 1 clic)", "Activer") { showA11y = true }
                         if (!vm.hasAllFiles) PermRow("Accès à tous les fichiers (analyse « Autres »)", "Activer") { a.askAllFiles() }
                         if (!vm.hasNotif) PermRow("Notifications (rappels)", "Autoriser") { a.askNotif() }
                     }
@@ -374,6 +372,11 @@ private fun Hero(vm: MainViewModel) {
                 }
             }
         }
+        Text(
+            "${formatBytes(vm.storage.free)} libres · ${vm.storage.source}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Spacer(Modifier.height(16.dp))
         if (vm.busy) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -391,7 +394,7 @@ private fun Hero(vm: MainViewModel) {
         if (rec > 0) {
             Spacer(Modifier.height(8.dp))
             Text(
-                "Jusqu'à ${formatBytes(rec)} récupérables",
+                "Estimation des éléments potentiellement récupérables : ${formatBytes(rec)}",
                 color = MaterialTheme.colorScheme.secondary,
                 fontWeight = FontWeight.Medium
             )
@@ -435,6 +438,16 @@ fun PermRow(label: String, button: String, onClick: () -> Unit) {
 
 // ---------------------------------------------------------------- CACHE
 
+private fun requestAndroidCacheCleanup(context: Context, onUnavailable: () -> Unit) {
+    val intent = Intent(StorageManager.ACTION_CLEAR_APP_CACHE)
+    try {
+        if (intent.resolveActivity(context.packageManager) == null) onUnavailable()
+        else context.startActivity(intent)
+    } catch (_: Exception) {
+        onUnavailable()
+    }
+}
+
 @Composable
 private fun CacheScreen(vm: MainViewModel) {
     val ctx = LocalContext.current
@@ -444,15 +457,35 @@ private fun CacheScreen(vm: MainViewModel) {
     DetailScaffold("Cache des applications", { vm.screen = Screen.HOME }) { pad ->
         val apps = vm.apps
         when {
-            !vm.hasUsage -> InfoPanel(
-                pad, "Accès à l'utilisation requis",
-                "Android ne permet de mesurer le cache des autres applis qu'avec cette autorisation. " +
-                    "Dans l'écran qui s'ouvre, choisis SiryxCleaner puis active « Autoriser l'accès ».",
-                "Ouvrir les réglages"
+            !vm.hasUsage -> Column(
+                Modifier.fillMaxSize().padding(pad).padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                ctx.startActivity(
-                    Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
+                Text("Mesure détaillée indisponible", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Sans accès à l'utilisation, SiryxCleaner ne peut pas lire les statistiques par application. Tu peux quand même demander à Android de proposer le nettoyage global des caches.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = {
+                        requestAndroidCacheCleanup(ctx) {
+                            vm.message = "Le nettoyage système n'est pas disponible sur cet appareil. Ouvre les réglages de chaque application pour vider son cache."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                ) { Text("Demander à Android de libérer les caches") }
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = {
+                        ctx.startActivity(
+                            Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Autoriser la mesure par application") }
             }
             apps == null -> Loading(pad)
             else -> {
@@ -473,16 +506,34 @@ private fun CacheScreen(vm: MainViewModel) {
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text("de cache dans ${list.size} applications", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    "Cette mesure est une estimation du cache déclaré par les applications; Android peut en avoir déjà libéré une partie.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Button(
+                                    onClick = {
+                                        requestAndroidCacheCleanup(ctx) {
+                                            vm.message = "Le nettoyage global n'est pas disponible. Ouvre les réglages d'une application ci-dessous."
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                                ) { Text("Demander à Android de libérer les caches") }
+                                Text(
+                                    "Android décide ce qui peut être supprimé et peut demander ta confirmation. Aucun effacement ciblé d'une autre appli n'est possible sans intervention système.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.outline
+                                )
                                 if (AutoCleaner.phase == AutoCleaner.Phase.IDLE) {
                                     Text(
-                                        "Nettoyage 1 clic : SiryxCleaner ouvre chaque appli dans les réglages Android et appuie " +
-                                            "lui-même sur « Vider le cache » (${candidates.size} applis, ≈ " +
-                                            "${formatBytes(candidates.sumOf { it.cache })}). Ne touche pas l'écran pendant l'opération.",
+                                        "Mode facultatif avec Accessibilité : automatisation des réglages application par application " +
+                                            "(${candidates.size} applis candidates, estimation ${formatBytes(candidates.sumOf { it.cache })}). " +
+                                            "Selon la marque et la version Android, certains écrans peuvent ne pas être reconnus.",
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                     if (AutoCleaner.runCount > 0) {
                                         Text(
-                                            "Dernier passage : ≈ ${formatBytes(AutoCleaner.freedBytes)} libérés",
+                                            "Dernier passage · estimation préalable des caches ciblés : ${formatBytes(AutoCleaner.freedBytes)} (non mesurée après suppression)",
                                             color = MaterialTheme.colorScheme.primary
                                         )
                                     }

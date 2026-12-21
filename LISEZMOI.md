@@ -7,7 +7,10 @@
 3. Attends la fin de « Gradle sync » (1re fois : plusieurs centaines de Mo). Accepte « Update Gradle / AGP » si proposé.
 4. Branche ton téléphone (Débogage USB) et clique sur ▶ **Run**, ou **Build → Build APK(s)** puis installe `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Nouveautés de la version 2.0
+## Nouveautés de la version 2.1
+- **Cache sans Accessibilité** : SiryxCleaner peut demander à Android d'afficher son propre parcours de consentement pour libérer des caches. Android décide ce qu'il peut supprimer; selon l'appareil, ce parcours peut être indisponible. Le nettoyage application par application reste une action manuelle dans les réglages, ou une automatisation facultative.
+- **Mesure du stockage améliorée** : l'écran principal utilise `StorageStatsManager` (capacité et espace libre Android) sur un thread de travail, avec `StatFs` uniquement en secours. Les unités affichées sont décimales, comme dans les réglages usuels.
+- **Répartition plus honnête** : les statistiques système du stockage partagé sont privilégiées; les catégories affichent les applications ignorées, les données partielles et les recouvrements au lieu de présenter tout résidu comme du cache supprimable. Le cache est séparé lorsqu'Android l'inclut déjà dans l'espace libre récupérable.
 - **Renommée SiryxCleaner**, signature « Prince Simbi » : écran d'accueil, écran « À propos », notification, description d'accessibilité et métadonnée du manifest.
 - **Analyse « Autres »** : répartition complète du stockage (applis, données, cache, photos, vidéos, audio, documents) et ce qui reste d'inexpliqué, avec nettoyage de :
   fichiers temporaires (.tmp, .bak, .old, téléchargements interrompus), miniatures et caches cachés (.thumbnails, .cache), journaux (.log, .dmp), dossiers vides, installateurs APK, archives de +50 Mo, vieux téléchargements (+60 jours) et restes d'applis désinstallées (Android/media).
@@ -16,11 +19,11 @@
 - Interface refaite : thème sombre violet/cyan, anneau en dégradé, cartes modernes, icône adaptative.
 
 ## Autorisations
-Photos/vidéos/audios, accès à l'utilisation, accessibilité (nettoyage du cache 1 clic), notifications, et **accès à tous les fichiers** (pour l'analyse « Autres »). Aucune permission Internet : rien ne quitte le téléphone.
+Photos/vidéos/audios, accès à l'utilisation (statistiques par appli), notifications, et **accès à tous les fichiers** (pour l'analyse « Autres »). L'accessibilité n'est requise que pour l'automatisation facultative, jamais pour l'analyse ou la demande système de nettoyage. Aucune permission Internet : rien ne quitte le téléphone.
 
 ## Limites d'Android (valables pour toutes les applis de nettoyage)
 - Une part de « Autres / Système » appartient à Android (système, mises à jour, données protégées de `Android/data`) : aucune appli ne peut la supprimer. SiryxCleaner supprime tout ce qui est réellement accessible.
-- Le cache des autres applis ne se vide qu'avec l'accessibilité (clics automatiques).
+- Une appli normale ne peut pas effacer silencieusement le cache privé d'une autre. SiryxCleaner propose une demande de nettoyage global contrôlée par Android; le nettoyage individuel se confirme dans les réglages. L'accessibilité reste facultative pour l'automatisation et peut varier selon le fabricant.
 - Pas de « boost RAM » : Android gère la mémoire seul.
 - Si tu publies sur le Play Store, l'accès à tous les fichiers demande une justification à Google ; en APK installé directement, pas de problème.
 
