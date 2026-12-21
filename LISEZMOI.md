@@ -7,7 +7,8 @@
 3. Attends la fin de « Gradle sync » (1re fois : plusieurs centaines de Mo). Accepte « Update Gradle / AGP » si proposé.
 4. Branche ton téléphone (Débogage USB) et clique sur ▶ **Run**, ou **Build → Build APK(s)** puis installe `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Nouveautés de la version 2.1
+## Nouveautés de la version 2.2
+- **Nouvelle icône Siryx** : le monogramme « S » de l’image fournie est utilisé seul comme icône adaptative de l’application; le texte du visuel n’est pas intégré à l’icône.
 - **Cache sans Accessibilité** : SiryxCleaner peut demander à Android d'afficher son propre parcours de consentement pour libérer des caches. Android décide ce qu'il peut supprimer; selon l'appareil, ce parcours peut être indisponible. Le nettoyage application par application reste une action manuelle dans les réglages, ou une automatisation facultative.
 - **Mesure du stockage améliorée** : l'écran principal utilise `StorageStatsManager` (capacité et espace libre Android) sur un thread de travail, avec `StatFs` uniquement en secours. Les unités affichées sont décimales, comme dans les réglages usuels.
 - **Répartition plus honnête** : les statistiques système du stockage partagé sont privilégiées; les catégories affichent les applications ignorées, les données partielles et les recouvrements au lieu de présenter tout résidu comme du cache supprimable. Le cache est séparé lorsqu'Android l'inclut déjà dans l'espace libre récupérable.
