@@ -387,7 +387,7 @@ fun AboutScreen(vm: MainViewModel) {
                     fontWeight = FontWeight.ExtraBold
                 )
             }
-            item { Text("Version 3.1", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text("Version 3.2", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             item {
                 GlassCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {

@@ -1,17 +1,19 @@
 # SiryxCleaner — nettoyeur Android 13+
 
-**Créé par Prince Simbi** · © 2027 Prince Simbi · Version **3.1** (code 6)
+**Créé par Prince Simbi** · © 2027 Prince Simbi · Version **3.2** (code 7)
+Portfolio : https://princesimbi.vercel.app
 
 Application de nettoyage Android (Android 13 et supérieur) : analyse du stockage,
-gros fichiers, doublons, photos/vidéos WhatsApp, applis inutilisées, fichiers
-temporaires et résidus, avec un **agent IA** intégré (Grok/xAI ou Groq) qui
-cherche, analyse, crée des dossiers/fichiers et nettoie — toute suppression
-ou déplacement demande ton accord.
+gros fichiers, doublons, médias des applications (WhatsApp, Telegram, Instagram…),
+applis inutilisées, fichiers temporaires et résidus, avec un **agent IA** intégré
+(Grok/xAI ou Groq) qui cherche, analyse, crée des dossiers/fichiers et nettoie —
+toute suppression ou déplacement demande ton accord. L'agent accepte désormais
+aussi les **vocaux** (transcrits par Whisper) et les **images** (analyse vision).
 
-## Télécharger l’APK (version 3.1)
+## Télécharger l'APK (version 3.2)
 
-- **Release GitHub v3.0** : https://github.com/PrinceSimbi-oss/SiryxCleaner/releases/tag/v3.1
-  (fichier `SiryxCleaner-v3.1.apk` — installe-le directement sur ton téléphone)
+- **Release GitHub v3.2** : https://github.com/PrinceSimbi-oss/SiryxCleaner/releases/tag/v3.2
+  (fichier `SiryxCleaner-v3.2.apk` — installe-le directement sur ton téléphone)
 - Ou via **Actions → Build SiryxCleaner APK → Artifacts → SiryxCleaner-APK**
   (artefact valable 30 jours).
 
@@ -23,18 +25,118 @@ ou déplacement demande ton accord.
 ```
 
 Prérequis : JDK 17, Android SDK 35. Le workflow GitHub Actions
-(`.github/workflows/build.yml`) compile et publie l’APK à chaque push sur `main`.
+(`.github/workflows/build.yml`) compile et publie l'APK à chaque push sur `main`.
 
 ## Documentation
 
-Voir [LISEZMOI.md](LISEZMOI.md) : installation, nouveautés v3.0, autorisations,
-limites d’Android et confidentialité.
+Voir [LISEZMOI.md](LISEZMOI.md) : installation, autorisations, limites d'Android
+et confidentialité.
 
 Le nettoyage reste sur le téléphone. La permission Internet sert uniquement
-à l’agent IA (API que tu configures, clé conservée sur l’appareil).
+à l'agent IA (API que tu configures, clé conservée sur l'appareil). Les vocaux
+sont transcrits par le modèle audio configuré puis supprimés de l'appareil ;
+les images jointes sont envoyées au modèle vision uniquement à l'envoi.
 
-## Nouveautés v3.1
-- Clavier du chat IA corrigé (plus de grand vide), discussion sans erreur 400 « tool calling », modèles Groq GPT OSS/Qwen3.
-- Bouton de libération des caches fiabilisé, aide accessibilité « paramètres restreints » guidée.
-- Écran « Médias des applis » : WhatsApp, Telegram, Instagram, TikTok et bien d'autres — plus seulement WhatsApp.
-- © 2027 Prince Simbi · Portfolio : https://princesimbi.vercel.app
+---
+
+## Historique des versions — toutes les améliorations
+
+> Ce journal est maintenu à chaque nouvelle version : chaque entrée décrit
+> ce qui a été ajouté ou corrigé dans la version concernée.
+
+### Version 3.2 — Vocaux Whisper + analyse d'images *(actuelle)*
+
+- **🎙️ Vocaux pour l'agent IA** : nouveau bouton micro dans le chat. Tu parles,
+  tu réappuies sur le micro : l'audio est envoyé au **modèle de transcription**
+  (Whisper — `whisper-large-v3-turbo` / `whisper-large-v3` sur Groq, d'après la
+  console du créateur), et le **texte transcrit apparaît dans le champ de saisie**.
+  Tu peux le modifier, puis seulement tu appuies sur Envoyer — rien ne part tout seul.
+  Permission micro (`RECORD_AUDIO`) demandée à la première utilisation ;
+  l'audio est supprimé après transcription.
+- **🖼️ Images pour l'agent IA** : bouton ➕ → **Galerie** ou **Photo** (appareil photo).
+  L'image jointe s'affiche en aperçu (retraitable), part au **modèle vision**
+  (Grok voit les images ; sur Groq, modèle vision choisi dans les réglages) avec
+  ton message, et la réponse de l'agent s'affiche dans le chat. L'image apparaît
+  aussi dans ta bulle de message.
+- **Réglages agent enrichis** : champs « Modèle audio » et « Modèle vision »
+  (options avancées), vides = valeurs automatiques selon le fournisseur.
+- Modèle **Orphee** (synthèse vocale Groq) : volontairement non utilisé ici —
+  c'est un modèle de *lecture* à voix haute, pas de transcription.
+
+### Version 3.1 — Les 8 correctifs demandés
+
+1. **Clavier du chat IA** : la barre de saisie reste collée au clavier, sans grand
+   vide (un seul padding système + `adjustResize` + scroll stabilisé).
+2. **Erreur 400 « tool calling »** : les messages de discussion partent **sans
+   outils** ; seuls les messages de nettoyage utilisent les outils. Si le modèle
+   refuse les outils, l'app réessaie automatiquement sans outils et ne lui en
+   renvoie plus. Modèles Groq priorisés d'après la console : **GPT OSS 120B/20B**
+   et **Qwen3** (compatibles outils) ; Whisper/Orphee exclus du chat.
+3. **Année** : © **2027** Prince Simbi partout.
+4. **À propos** : lien cliquable vers le portfolio https://princesimbi.vercel.app
+5. **Bouton « Demander à Android de libérer les caches »** : ouvre le vrai écran
+   système quand il existe, sinon les infos de l'appli + explication
+   (avant : rien ne se passait au clic).
+6. **Accessibilité « paramètre restreint »** : dialogue guidé pas à pas pour
+   autoriser les paramètres restreints (Infos de l'appli → ⋮ →
+   « Autoriser les paramètres restreints »), une seule fois + `canRequestFilterKeyEvents`.
+7. **Écran WhatsApp** : actions fiabilisées (sélection, inversion, suppression
+   avec bilan d'échecs, repli si le scan échoue).
+8. **Toutes les applis** : l'écran devient « **Médias des applis** » et traite
+   WhatsApp, Telegram, Instagram, TikTok, Messenger, Facebook, Snapchat, Viber,
+   Signal, Discord, LINE, KakaoTalk, Skype et Messages Google.
+
+### Version 3.0 — Agent IA et contrôle total
+
+- **Agent IA** (onglet en haut de l'accueil) : chat avec Grok (xAI) ou Groq.
+  Il analyse le stockage, cherche des fichiers (et donne leur chemin), trouve les
+  doublons et les plus gros fichiers, crée des dossiers et des fichiers (code
+  compris), déplace, renomme, nettoie. Toute suppression, déplacement ou
+  remplacement demande ton accord par un bouton. Résultats cochables, avec
+  « Copier le chemin » et « Voir le dossier ».
+- **Réglages de l'agent** : clé API (fournisseur et modèle trouvés
+  automatiquement), lecture du contenu des fichiers texte (désactivée par défaut).
+- **WhatsApp** : filtres d'ancienneté, tri, liste des fichiers avec miniatures,
+  sélection fine, tout / aucun / inverser, option « inclure mes envois ».
+- **Listes de fichiers** : tri (poids, date, nom), tout / aucun / inverser.
+- **Réglages** : seuil des gros fichiers, délai des applis inutilisées, rappel,
+  état de chaque autorisation.
+- **Animations** : transitions entre écrans, cartes en cascade, effet d'appui,
+  pourcentage animé, chat animé.
+- Correctifs de compilation inclus dans cette version : clashs JVM des setters
+  du ViewModel résolus, wrapper Gradle 8.9 ajouté.
+
+### Version 2.2 — Mesure du stockage précise et cache système
+
+- **Nouvelle icône Siryx** : le monogramme « S » comme icône adaptative.
+- **Cache sans Accessibilité** : demande à Android d'afficher son parcours de
+  consentement pour libérer des caches.
+- **Mesure du stockage améliorée** : `StorageStatsManager` (capacité et espace
+  libre Android) avec `StatFs` en secours ; unités décimales.
+- **Répartition plus honnête** : statistiques système du stockage partagé,
+  catégories avec applis ignorées / données partielles / recouvrements expliqués.
+- **Analyse « Autres » complète** : répartition du stockage (applis, données,
+  cache, photos, vidéos, audio, documents) et nettoyage de : fichiers temporaires
+  (.tmp, .bak, .old…), miniatures et caches cachés (.thumbnails, .cache),
+  journaux (.log, .dmp), dossiers vides, installateurs APK, archives de +50 Mo,
+  vieux téléchargements (+60 jours) et restes d'applis désinstallées (Android/media).
+  Les catégories sans risque sont cochées par défaut ; confirmation avant suppression.
+- **Dossiers les plus lourds** du stockage listés.
+- **Interface refaite** : thème sombre violet/cyan, anneau en dégradé, cartes modernes.
+- Signature « Prince Simbi » : accueil, À propos, notification, description
+  d'accessibilité et métadonnée du manifest.
+
+### Versions 1.x — Premières bases (création du projet)
+
+- **Création de SiryxCleaner** : application Android 13+ de nettoyage
+  (analyse du stockage, gros fichiers, doublons, captures d'écran,
+  applis inutilisées, rappel de nettoyage).
+- **Scan du téléphone** : `PhoneScanner` (médias, applis, RAM, batterie)
+  et `OtherScanner` (catégorie « Autres »).
+- **Nettoyage 1 clic par Accessibilité** (`AutoCleaner`) : automatisation
+  facultative des réglages application par application.
+- **Workflow GitHub Actions** : compilation automatique de l'APK
+  (`Build SiryxCleaner APK`) à chaque push, artefact téléchargeable 30 jours.
+- **Modernisation de l'interface** et réparation du workflow de compilation APK.
+- Correctifs de compilation : import Compose manquant (`Box`), clashs JVM
+  des setters du ViewModel (`setWaTree`/`setReminder` renommés).

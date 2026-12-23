@@ -2,12 +2,19 @@
 
 package com.simbi.siryxcleaner.ui
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.Settings
+import android.util.Base64
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.RepeatMode
@@ -54,6 +61,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -79,6 +87,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -89,6 +99,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.simbi.siryxcleaner.MainViewModel
 import com.simbi.siryxcleaner.Screen
 import com.simbi.siryxcleaner.data.AgentSettings
@@ -97,6 +108,18 @@ import com.simbi.siryxcleaner.data.ChatRole
 import com.simbi.siryxcleaner.data.FoundFile
 import com.simbi.siryxcleaner.data.formatAgo
 import com.simbi.siryxcleaner.data.formatBytes
+
+/** Décode un data URI JPEG (Base64) en vignette affichable. */
+@Composable
+private fun rememberDataUriBitmap(dataUri: String): androidx.compose.ui.graphics.ImageBitmap? {
+    return remember(dataUri) {
+        runCatching {
+            val b64 = dataUri.substringAfter(',', "")
+            val bytes = Base64.decode(b64, Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        }.getOrNull()
+    }
+}
 
 /** SiryxCleaner — © Prince Simbi · Agent IA, réglages de l'agent et réglages généraux. */
 
@@ -153,6 +176,33 @@ fun AgentScreen(vm: MainViewModel) {
     var deleteAsk by remember { mutableStateOf<ChatMsg?>(null) }
     val listState = rememberLazyListState()
     val msgs = vm.chat
+
+    // ---- v3.2 : vocal (micro → Whisper → texte dans le champ) et image jointe (vision)
+    // Le texte transcrit arrive dans vm.draft : on le synchronise dans le champ de saisie,
+    // l'utilisateur peut le modifier PUIS appuyer sur Envoyer (rien ne part tout seul).
+    LaunchedEffect(vm.draft) {
+        if (vm.draft.isNotBlank()) {
+            input = if (input.isBlank()) vm.draft else input.trimEnd() + " " + vm.draft
+            vm.draft = ""
+        }
+    }
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) vm.toggleRecording()
+        else Toast.makeText(ctx, "Autorise le micro pour dicter un vocal.", Toast.LENGTH_LONG).show()
+    }
+    val imageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) vm.attachImage(uri)
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
+        if (bmp != null) {
+            // Appareil photo : on encode directement la vignette capturée en data URI JPEG
+            val bytes = java.io.ByteArrayOutputStream().also { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, it) }.toByteArray()
+            val uri = "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+            vm.pendingImage = com.simbi.siryxcleaner.data.AttachedImage(uri, "photo")
+            vm.message = "🖼️ Photo jointe : écris ton message puis appuie sur Envoyer."
+        }
+    }
+    var showAttach by remember { mutableStateOf(false) }
 
     // Hauteur du clavier : on suit son ouverture/fermeture pour rester collé au dernier message.
     val imeBottom = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)
@@ -211,40 +261,134 @@ fun AgentScreen(vm: MainViewModel) {
         },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.background, tonalElevation = 3.dp) {
-                Row(
-                    // Correctif v3.1 (point 1) : UN SEUL padding système.
-                    // Avant : navigationBarsPadding() + imePadding() s'additionnaient quand le
-                    // clavier sortait → grand vide entre le clavier et le champ de saisie.
-                    // imePadding() seul vaut max(barre de navigation, clavier) : la barre reste
-                    // collée au clavier, sans espace vide, et ne remonte pas « au-dessus ».
-                    Modifier.fillMaxWidth().imePadding().padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    OutlinedTextField(
-                        value = input,
-                        onValueChange = { input = it },
-                        modifier = Modifier.weight(1f),
-                        placeholder = { Text("Demande quelque chose…") },
-                        shape = RoundedCornerShape(24.dp),
-                        maxLines = 4
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Box(
-                        Modifier.size(52.dp).clip(CircleShape).background(BrandBrush).clickable {
-                            if (vm.agentBusy) {
-                                vm.stopAgent()
-                            } else if (input.isNotBlank()) {
-                                vm.askAgent(input)
-                                input = ""
+                Column(Modifier.fillMaxWidth().imePadding()) {
+                    // Aperçu de l'image jointe (v3.2) : vignette + nom + bouton retirer
+                    vm.pendingImage?.let { img ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val bmp = rememberDataUriBitmap(img.dataUri)
+                            if (bmp != null) {
+                                Image(bmp, contentDescription = img.label,
+                                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)),
+                                    contentScale = ContentScale.Crop)
+                            } else {
+                                Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    contentAlignment = Alignment.Center) { Text("🖼️") }
                             }
-                        },
-                        contentAlignment = Alignment.Center
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(img.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    fontWeight = FontWeight.Medium)
+                                Text("Sera analysée par le modèle vision à l'envoi.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(onClick = { vm.clearPendingImage() }) { Text("Retirer") }
+                        }
+                    }
+                    // État vocal / transcription (v3.2)
+                    if (vm.recording || vm.transcribing) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (vm.transcribing) {
+                                CircularProgressIndicator(Modifier.size(16.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Transcription du vocal (Whisper)…",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else {
+                                Text("🔴 Enregistrement… parle maintenant, puis réappuie sur le micro.",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                    // Choix de pièce jointe : galerie ou appareil photo
+                    if (showAttach) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(onClick = {
+                                showAttach = false
+                                imageLauncher.launch("image/*")
+                            }) { Text("🖼️ Galerie") }
+                            OutlinedButton(onClick = {
+                                showAttach = false
+                                cameraLauncher.launch(null)
+                            }) { Text("📷 Photo") }
+                        }
+                    }
+                    Row(
+                        // Correctif v3.1 (point 1) : UN SEUL padding système.
+                        // Avant : navigationBarsPadding() + imePadding() s'additionnaient quand le
+                        // clavier sortait → grand vide entre le clavier et le champ de saisie.
+                        // imePadding() seul vaut max(barre de navigation, clavier) : la barre reste
+                        // collée au clavier, sans espace vide, et ne remonte pas « au-dessus ».
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.Bottom
                     ) {
-                        Icon(
-                            if (vm.agentBusy) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = if (vm.agentBusy) "Arrêter" else "Envoyer",
-                            tint = Color.White
+                        // Bouton pièce jointe (image) — v3.2
+                        Box(
+                            Modifier.size(48.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { showAttach = !showAttach },
+                            contentAlignment = Alignment.Center
+                        ) { Text("➕", style = MaterialTheme.typography.titleMedium) }
+                        Spacer(Modifier.width(8.dp))
+                        // Bouton micro (vocal) — v3.2 : appui = démarrer, réappui = transcrire
+                        Box(
+                            Modifier.size(48.dp).clip(CircleShape)
+                                .background(if (vm.recording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable {
+                                    if (vm.transcribing) return@clickable
+                                    if (vm.recording) {
+                                        vm.toggleRecording() // arrête → transcription → champ
+                                    } else {
+                                        val granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                                        if (granted) vm.toggleRecording() else micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (vm.transcribing) {
+                                CircularProgressIndicator(Modifier.size(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else {
+                                Text(if (vm.recording) "⏹️" else "🎙️", style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedTextField(
+                            value = input,
+                            onValueChange = { input = it },
+                            modifier = Modifier.weight(1f),
+                            placeholder = { Text(if (vm.recording) "Parle… puis réappuie sur 🎙️" else "Écris, dicte 🎙️ ou joins une image ➕") },
+                            shape = RoundedCornerShape(24.dp),
+                            maxLines = 4
                         )
+                        Spacer(Modifier.width(10.dp))
+                        Box(
+                            Modifier.size(52.dp).clip(CircleShape).background(BrandBrush).clickable {
+                                if (vm.agentBusy) {
+                                    vm.stopAgent()
+                                } else if (input.isNotBlank() || vm.pendingImage != null) {
+                                    vm.askAgent(input)
+                                    input = ""
+                                }
+                            },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                if (vm.agentBusy) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.Send,
+                                contentDescription = if (vm.agentBusy) "Arrêter" else "Envoyer",
+                                tint = Color.White
+                            )
+                        }
                     }
                 }
             }
@@ -345,7 +489,22 @@ private fun Bubble(m: ChatMsg, ctx: Context, onAskDelete: (ChatMsg) -> Unit) {
                     .clip(RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp))
                     .background(Brush.linearGradient(listOf(Violet, Color(0xFF5B8CFF))))
                     .padding(horizontal = 14.dp, vertical = 10.dp)
-            ) { Text(m.text, color = Color.White) }
+            ) {
+                Column {
+                    // Image jointe (v3.2) : vignette au-dessus du message
+                    m.images.forEach { img ->
+                        val bmp = rememberDataUriBitmap(img.dataUri)
+                        if (bmp != null) {
+                            Image(bmp, contentDescription = img.label,
+                                modifier = Modifier.widthIn(max = 260.dp).height(180.dp)
+                                    .clip(RoundedCornerShape(12.dp)),
+                                contentScale = ContentScale.Crop)
+                            Spacer(Modifier.height(6.dp))
+                        }
+                    }
+                    if (m.text.isNotBlank()) Text(m.text, color = Color.White)
+                }
+            }
         }
         ChatRole.AGENT -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Box(
@@ -481,6 +640,8 @@ private fun FoundRow(m: ChatMsg, f: FoundFile, ctx: Context, onCopy: () -> Unit)
 fun AgentSettingsScreen(vm: MainViewModel) {
     var key by remember { mutableStateOf("") }
     var advanced by remember { mutableStateOf(false) }
+    var audioModel by remember { mutableStateOf(vm.agentCfg.audioModel) }
+    var visionModel by remember { mutableStateOf(vm.agentCfg.visionModel) }
     val hasKey = vm.agentCfg.apiKey.isNotBlank()
 
     DetailScaffold("Agent IA", { vm.screen = vm.agentSettingsBack }) { pad ->
@@ -541,16 +702,57 @@ fun AgentSettingsScreen(vm: MainViewModel) {
             if (advanced) {
                 item {
                     GlassCard(Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Lecture du contenu des fichiers texte", fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    "Désactivé : l'agent ne voit que les noms, chemins et tailles. Activé : il peut lire le début d'un fichier texte quand tu le lui demandes.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Lecture du contenu des fichiers texte", fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "Désactivé : l'agent ne voit que les noms, chemins et tailles. Activé : il peut lire le début d'un fichier texte quand tu le lui demandes.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(checked = vm.agentCfg.allowRead, onCheckedChange = { vm.setAllowRead(it) })
                             }
-                            Switch(checked = vm.agentCfg.allowRead, onCheckedChange = { vm.setAllowRead(it) })
+                            // ---- v3.2 : modèle de transcription des vocaux (Whisper)
+                            Text("🎙️ Vocal → texte (transcription)", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Quand tu dictes un vocal 🎙️, il est transcrit par ce modèle puis le texte arrive dans le champ de saisie (tu le modifies, puis tu envoies). " +
+                                    "Groq : whisper-large-v3-turbo ou whisper-large-v3 (d'après ta console). Vide = défaut automatique.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedTextField(
+                                value = audioModel,
+                                onValueChange = { audioModel = it },
+                                label = { Text("Modèle audio (vide = auto)") },
+                                placeholder = { Text("whisper-large-v3-turbo") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = { vm.setAudioModel(audioModel.trim()) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Enregistrer le modèle audio") }
+                            // ---- v3.2 : modèle d'analyse d'images (vision)
+                            Text("🖼️ Analyse d'images (vision)", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Quand tu joins une image ➕, elle est analysée par ce modèle. Vide = le modèle principal (Grok voit les images ; sur Groq, choisis un modèle vision quand il est disponible).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedTextField(
+                                value = visionModel,
+                                onValueChange = { visionModel = it },
+                                label = { Text("Modèle vision (vide = modèle principal)") },
+                                placeholder = { Text(vm.agentCfg.model) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = { vm.setVisionModel(visionModel.trim()) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Enregistrer le modèle vision") }
                         }
                     }
                 }

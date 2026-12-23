@@ -58,3 +58,29 @@ Le nettoyage reste sur le téléphone. L'app demande maintenant l'autorisation I
 6. **Accessibilité « paramètre restreint »** : dialogue guidé pas à pas pour autoriser les paramètres restreints (Infos de l'appli → ⋮ → « Autoriser les paramètres restreints »), une seule fois.
 7. **Écran WhatsApp** : actions fiabilisées (sélection, inversion, suppression avec bilan d'échecs, repli si le scan multi-apps échoue).
 8. **Toutes les applis** : l'écran devient « Médias des applis » et traite WhatsApp, Telegram, Instagram, TikTok, Messenger, Facebook, Snapchat, Viber, Signal, Discord, LINE, KakaoTalk, Skype et Messages Google (dossiers `Android/media`), plus seulement WhatsApp.
+
+## Version 3.2 — Vocaux Whisper + analyse d'images
+**Créé par Prince Simbi** · Portfolio : https://princesimbi.vercel.app
+
+- **🎙️ Vocaux** : bouton micro dans le chat de l'agent IA. Tu dictes ton message,
+  l'audio est transcrit par le modèle Whisper configuré (Groq : `whisper-large-v3-turbo`
+  par défaut, d'après la console Groq du créateur ; champ réglable dans Réglages →
+  Agent IA → options avancées → « Modèle audio »), puis le **texte transcrit arrive
+  dans le champ de saisie**. Tu le modifies si tu veux, puis tu appuies sur Envoyer —
+  rien n'est envoyé à l'agent avant ton appui. Le fichier audio est supprimé après transcription.
+- **🖼️ Images** : bouton ➕ → Galerie ou Photo. L'image jointe (aperçu retirable) est
+  analysée par le modèle vision (Grok voit les images ; sur Groq, modèle vision réglable
+  dans les options avancées) avec ton message ; la réponse s'affiche dans le chat et
+  l'image apparaît dans ta bulle.
+- Le modèle **Orphee** (synthèse vocale Groq) n'est pas utilisé pour la transcription :
+  il lit du texte à voix haute, il ne transcrit pas l'audio. Whisper fait la transcription.
+- Historique complet des versions (1.x → 3.2) : voir la section « Historique des
+  versions » du README du dépôt GitHub.
+
+## Versions 1.x — Premières bases
+- Création de SiryxCleaner (Android 13+) : analyse du stockage, gros fichiers,
+  doublons, captures d'écran, applis inutilisées, rappel de nettoyage.
+- Scan du téléphone (`PhoneScanner`, `OtherScanner`), nettoyage 1 clic par
+  Accessibilité (`AutoCleaner`), workflow GitHub Actions de compilation APK,
+  modernisation de l'interface et correctifs de compilation (import `Box`,
+  clashs JVM des setters du ViewModel).

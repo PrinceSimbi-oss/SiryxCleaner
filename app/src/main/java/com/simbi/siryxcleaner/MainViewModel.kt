@@ -36,6 +36,7 @@ import com.simbi.siryxcleaner.data.RamInfo
 import com.simbi.siryxcleaner.data.StorageInfo
 import com.simbi.siryxcleaner.data.WaCategory
 import com.simbi.siryxcleaner.data.WaFile
+import com.simbi.siryxcleaner.data.VoiceAndImages
 import com.simbi.siryxcleaner.data.formatBytes
 import com.simbi.siryxcleaner.work.ReminderWorker
 import java.io.File
@@ -94,7 +95,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             apiKey = prefs.getString("ag_key", "") ?: "",
             baseUrl = prefs.getString("ag_url", "https://api.x.ai/v1") ?: "https://api.x.ai/v1",
             model = prefs.getString("ag_model", "grok-3-mini") ?: "grok-3-mini",
-            allowRead = prefs.getBoolean("ag_read", false)
+            allowRead = prefs.getBoolean("ag_read", false),
+            audioModel = prefs.getString("ag_audio_model", "") ?: "",
+            visionModel = prefs.getString("ag_vision_model", "") ?: ""
         )
     )
     val chat = mutableStateListOf<ChatMsg>()
@@ -395,6 +398,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .putString("ag_url", s.baseUrl.trim())
             .putString("ag_model", s.model.trim())
             .putBoolean("ag_read", s.allowRead)
+            .putString("ag_audio_model", s.audioModel.trim())
+            .putString("ag_vision_model", s.visionModel.trim())
             .apply()
     }
 
@@ -477,6 +482,104 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         saveAgentSettings(agentCfg.copy(allowRead = on))
     }
 
+    fun setAudioModel(m: String) {
+        saveAgentSettings(agentCfg.copy(audioModel = m))
+    }
+
+    fun setVisionModel(m: String) {
+        saveAgentSettings(agentCfg.copy(visionModel = m))
+        modelRejectsTools = false
+    }
+
+    // ------------------------------------------------------------ Vocal + images (v3.2)
+
+    /** Enregistrement en cours ? (le bouton micro devient « Arrêter ») */
+    var recording by mutableStateOf(false)
+    /** Transcription Whisper en cours ? */
+    var transcribing by mutableStateOf(false)
+    /** Texte transcrit en attente dans le champ : l'utilisateur le modifie puis envoie. */
+    var draft by mutableStateOf("")
+    /** Image jointe en attente d'envoi (data URI + vignette). */
+    var pendingImage by mutableStateOf<com.simbi.siryxcleaner.data.AttachedImage?>(null)
+
+    private var recorder: VoiceAndImages.Recorder? = null
+    private var transcribeJob: kotlinx.coroutines.Job? = null
+
+    /** Démarre / arrête l'enregistrement du vocal. À l'arrêt : transcription → champ de saisie. */
+    fun toggleRecording() {
+        if (recording) {
+            val rec = recorder
+            val f = rec?.stop()
+            recording = false
+            recorder = null
+            if (f == null) {
+                message = "Vocal trop court ou micro indisponible. Réessaie en parlant plus longtemps."
+                return
+            }
+            transcribeVocal(f)
+        } else {
+            if (agentCfg.apiKey.isBlank()) {
+                message = "Ajoute d'abord ta clé API dans les réglages de l'agent (⚙️)."
+                return
+            }
+            try {
+                val rec = VoiceAndImages.Recorder(ctx)
+                rec.start()
+                recorder = rec
+                recording = true
+            } catch (e: Exception) {
+                message = "Micro impossible à démarrer : ${e.message ?: "autorise le micro dans les réglages"}"
+            }
+        }
+    }
+
+    /** Annule l'enregistrement en cours (sans transcription). */
+    fun cancelRecording() {
+        recorder?.cancel()
+        recorder = null
+        recording = false
+    }
+
+    private fun transcribeVocal(file: java.io.File) {
+        val cfg = agentCfg
+        transcribing = true
+        transcribeJob?.cancel()
+        transcribeJob = viewModelScope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) { LlmClient.transcribe(cfg, file, "fr") }
+                // Flux v3.2 demandé : le texte transcrit arrive DANS LE CHAMP de saisie.
+                // L'utilisateur peut le modifier, puis appuyer sur Envoyer (rien n'est parti tout seul).
+                draft = if (draft.isBlank()) text else draft.trimEnd() + " " + text
+                message = "🎙️ Vocal transcrit : vérifie/modifie le texte, puis appuie sur Envoyer."
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message = "Transcription impossible : ${e.message ?: "vérifie ta connexion et ta clé API"}"
+            } finally {
+                file.delete()
+                transcribing = false
+            }
+        }
+    }
+
+    /** Prépare une image jointe (galerie/appareil photo) pour le prochain envoi. */
+    fun attachImage(uri: android.net.Uri) {
+        viewModelScope.launch {
+            val dataUri = withContext(Dispatchers.IO) { VoiceAndImages.loadAsDataUri(ctx, uri) }
+            if (dataUri == null) {
+                message = "Image illisible. Réessaie avec une autre photo."
+                return@launch
+            }
+            val label = withContext(Dispatchers.IO) { VoiceAndImages.imageLabel(ctx, uri) }
+            pendingImage = com.simbi.siryxcleaner.data.AttachedImage(dataUri, label)
+            message = "🖼️ Image « $label » jointe : écris ton message puis appuie sur Envoyer."
+        }
+    }
+
+    fun clearPendingImage() {
+        pendingImage = null
+    }
+
     fun newChat() {
         agentJob?.cancel()
         chat.clear()
@@ -522,16 +625,44 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun askAgent(text: String) {
         val t = text.trim()
-        if (agentBusy || t.isEmpty()) return
+        val img = pendingImage
+        if (agentBusy || (t.isEmpty() && img == null)) return
         val cfg = agentCfg
         if (cfg.apiKey.isBlank()) {
             chat += ChatMsg(ChatRole.ERROR, "Ajoute d'abord ta clé API dans les réglages de l'agent (⚙️).")
             return
         }
-        chat += ChatMsg(ChatRole.USER, t)
-        history.put(JSONObject().put("role", "user").put("content", t))
-        val simple = isSimpleChat(t)
-        agentJob = viewModelScope.launch { runAgent(cfg, useTools = !simple) }
+        pendingImage = null
+        if (img != null) {
+            // v3.2 : message AVEC image → modèle vision (analyse d'image), sans outils.
+            chat += ChatMsg(ChatRole.USER, t, images = listOf(img))
+            agentJob = viewModelScope.launch { runVision(cfg, t, img) }
+        } else {
+            chat += ChatMsg(ChatRole.USER, t)
+            history.put(JSONObject().put("role", "user").put("content", t))
+            val simple = isSimpleChat(t)
+            agentJob = viewModelScope.launch { runAgent(cfg, useTools = !simple) }
+        }
+    }
+
+    /** Réponse du modèle vision à un message avec image(s) jointe(s) (v3.2). */
+    private suspend fun runVision(cfg: AgentSettings, text: String, image: com.simbi.siryxcleaner.data.AttachedImage) {
+        agentBusy = true
+        try {
+            chat += ChatMsg(ChatRole.STEP, "🖼️ Analyse de l'image avec ${LlmClient.defaultVisionModel(cfg)}…")
+            val reply = withContext(Dispatchers.IO) {
+                LlmClient.chatWithImages(cfg, text, listOf(image.dataUri), history)
+            }
+            history.put(reply.assistantMessage)
+            chat += ChatMsg(ChatRole.AGENT, reply.content?.takeIf { it.isNotBlank() } ?: "J'ai regardé l'image, mais je n'ai rien à dire dessus.")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            chat += ChatMsg(ChatRole.STEP, "⏹️ Arrêté.")
+            throw e
+        } catch (e: Exception) {
+            chat += ChatMsg(ChatRole.ERROR, "Analyse d'image impossible : ${e.message ?: e.javaClass.simpleName}")
+        } finally {
+            agentBusy = false
+        }
     }
 
     private fun systemPrompt(): String =

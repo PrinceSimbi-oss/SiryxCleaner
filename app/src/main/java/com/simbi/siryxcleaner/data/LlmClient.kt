@@ -2,17 +2,102 @@ package com.simbi.siryxcleaner.data
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
  * SiryxCleaner — © Prince Simbi
  * Client minimal pour toute API compatible « OpenAI chat completions » (xAI Grok, Groq, etc.).
+ * v3.2 : + transcription audio (Whisper, /audio/transcriptions) pour les vocaux,
+ *        + modèles par défaut audio/vision selon le fournisseur (capture console Groq).
  */
 object LlmClient {
     class ToolCall(val id: String, val name: String, val args: String)
 
     class Reply(val content: String?, val toolCalls: List<ToolCall>, val assistantMessage: JSONObject)
+
+    // ---------------------------------------------------------------- Modèles par défaut (v3.2)
+    // D'après la console Groq fournie par Prince Simbi :
+    //  - Transcription (STT) : Whisper Large v3 / Whisper Large v3 Turbo
+    //  - Synthèse vocale (TTS) : Orphee (anglais / arabe saoudien) — NON utilisé ici (lecture, pas écriture)
+    //  - Vision : aucun modèle « vision » dédié dans la capture Groq → on utilise le modèle principal
+    //    s'il accepte les images, sinon Qwen2.5-VL / Llama vision quand ils sont disponibles côté Groq.
+    // Côté xAI : Grok voit les images ; la transcription passe par le même endpoint audio.
+
+    fun isGroq(s: AgentSettings): Boolean = s.baseUrl.contains("groq", ignoreCase = true)
+
+    /** Modèle de transcription utilisé si l'utilisateur n'en a pas choisi un autre. */
+    fun defaultAudioModel(s: AgentSettings): String {
+        val custom = s.audioModel.trim()
+        if (custom.isNotBlank()) return custom
+        return if (isGroq(s)) "whisper-large-v3-turbo" else "whisper-large-v3-turbo"
+    }
+
+    /** Modèle vision utilisé si l'utilisateur n'en a pas choisi un autre (vide = modèle principal). */
+    fun defaultVisionModel(s: AgentSettings): String {
+        val custom = s.visionModel.trim()
+        if (custom.isNotBlank()) return custom
+        return s.model.trim()
+    }
+
+    /**
+     * Transcription d'un fichier audio (vocal) en texte.
+     * Envoie le fichier au modèle Whisper du fournisseur (POST /audio/transcriptions, multipart).
+     * Le texte obtenu est ensuite placé dans le champ de saisie : l'utilisateur le modifie
+     * s'il veut, PUIS l'envoie à l'agent (flux v3.2 demandé par Prince Simbi).
+     */
+    fun transcribe(s: AgentSettings, audioFile: File, language: String = "fr"): String {
+        val model = defaultAudioModel(s)
+        val url = URL(s.baseUrl.trim().trimEnd('/') + "/audio/transcriptions")
+        val boundary = "SiryxBoundary" + System.currentTimeMillis()
+        val out = ByteArrayOutputStream()
+        fun w(str: String) { out.write(str.toByteArray(Charsets.UTF_8)) }
+        w("--$boundary\r\n")
+        w("Content-Disposition: form-data; name=\"file\"; filename=\"${audioFile.name}\"\r\n")
+        w("Content-Type: audio/*\r\n\r\n")
+        out.write(audioFile.readBytes())
+        w("\r\n--$boundary\r\n")
+        w("Content-Disposition: form-data; name=\"model\"\r\n\r\n")
+        w(model)
+        w("\r\n--$boundary\r\n")
+        w("Content-Disposition: form-data; name=\"language\"\r\n\r\n")
+        w(language)
+        w("\r\n--$boundary\r\n")
+        w("Content-Disposition: form-data; name=\"response_format\"\r\n\r\n")
+        w("json")
+        w("\r\n--$boundary--\r\n")
+        val conn = url.openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 30_000
+            conn.readTimeout = 180_000
+            conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            conn.setRequestProperty("Authorization", "Bearer ${s.apiKey.trim()}")
+            conn.outputStream.use { it.write(out.toByteArray()) }
+            val code = conn.responseCode
+            val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val msg = try {
+                    val e = JSONObject(text).opt("error")
+                    when (e) {
+                        is JSONObject -> e.optString("message", text)
+                        is String -> e
+                        else -> text
+                    }
+                } catch (_: Exception) { text }
+                throw IllegalStateException("Transcription impossible ($code) : ${msg.take(200)}")
+            }
+            val transcribed = JSONObject(text).optString("text").trim()
+            if (transcribed.isBlank()) throw IllegalStateException("Transcription vide : réessaie en parlant plus fort / plus près du micro.")
+            return transcribed
+        } finally {
+            conn.disconnect()
+        }
+    }
 
     /** Liste les modèles disponibles : sert à vérifier la clé et à choisir le bon modèle tout seul. */
     fun listModels(baseUrl: String, key: String): List<String> {
@@ -50,6 +135,52 @@ object LlmClient {
             } else {
                 throw e
             }
+        }
+    }
+
+    /**
+     * Discussion avec image(s) : envoie le message au modèle VISION (sans outils),
+     * avec le contenu multimodal OpenAI (texte + image_url en data URI).
+     * Réutilise le même parsing de réponse que [chat].
+     */
+    fun chatWithImages(s: AgentSettings, text: String, imageDataUris: List<String>, history: JSONArray): Reply {
+        val vision = defaultVisionModel(s)
+        val content = JSONArray()
+        content.put(JSONObject().put("type", "text").put("text", text.ifBlank { "Analyse cette image." }))
+        for (uri in imageDataUris) {
+            content.put(
+                JSONObject().put("type", "image_url")
+                    .put("image_url", JSONObject().put("url", uri))
+            )
+        }
+        val msgs = JSONArray()
+        for (i in 0 until history.length()) {
+            val m = history.getJSONObject(i)
+            // On ne renvoie pas les anciennes images de l'historique (trop lourdes) :
+            // on garde seulement leur texte.
+            if (m.optString("role") == "user" && m.opt("content") is JSONArray) {
+                var txt = ""
+                val arr = m.optJSONArray("content")
+                if (arr != null) for (j in 0 until arr.length()) {
+                    val p = arr.getJSONObject(j)
+                    if (p.optString("type") == "text") txt += p.optString("text")
+                }
+                msgs.put(JSONObject().put("role", "user").put("content", txt))
+            } else {
+                msgs.put(m)
+            }
+        }
+        msgs.put(JSONObject().put("role", "user").put("content", content))
+        val visionCfg = s.copy(model = vision)
+        return try {
+            chatOnce(visionCfg, msgs, null)
+        } catch (e: Exception) {
+            // Le modèle principal ne voit peut-être pas les images : dernier essai avec lui en texte seul
+            // n'a pas de sens (il ne verrait rien) → on explique clairement.
+            throw IllegalStateException(
+                "Le modèle vision « $vision » n'a pas accepté l'image (${e.message?.take(160)}). " +
+                    "Choisis un modèle qui voit les images dans Réglages → Agent IA → Modèle d'analyse d'images."
+            )
         }
     }
 
