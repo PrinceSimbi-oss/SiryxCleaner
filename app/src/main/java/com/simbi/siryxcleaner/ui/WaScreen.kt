@@ -51,20 +51,32 @@ import com.simbi.siryxcleaner.data.WaFile
 import com.simbi.siryxcleaner.data.formatAgo
 import com.simbi.siryxcleaner.data.formatBytes
 
-/** SiryxCleaner — © Prince Simbi · Écran WhatsApp : filtres, tri, sélection fine, suppression. */
+/** SiryxCleaner — © Prince Simbi · Écran « Médias des applis » (WhatsApp, Telegram, Instagram…) : filtres, tri, sélection fine, suppression. */
 private enum class WaSort(val label: String) {
     SIZE("Plus lourds"), OLD("Plus anciens"), NEW("Plus récents")
 }
 
 private fun waEmoji(name: String): String = when {
-    name.contains("Image") -> "🖼️"
-    name.contains("Vidéo") -> "🎬"
-    name.contains("vocaux") -> "🎙️"
-    name.contains("Audio") -> "🎵"
-    name.contains("Document") -> "📄"
-    name.contains("GIF") -> "🎞️"
-    name.contains("Sticker") -> "😀"
-    name.contains("Statut") -> "⭕"
+    // Par appli (préfixe « App · Catégorie »)
+    name.startsWith("WhatsApp") -> "💬"
+    name.startsWith("Telegram") -> "✈️"
+    name.startsWith("Instagram") -> "📸"
+    name.startsWith("TikTok") -> "🎵"
+    name.startsWith("Messenger") -> "💬"
+    name.startsWith("Facebook") -> "👍"
+    name.startsWith("Snapchat") -> "👻"
+    name.startsWith("Viber") -> "📞"
+    name.startsWith("Signal") -> "🔒"
+    name.startsWith("Discord") -> "🎮"
+    // Par catégorie
+    "Images" in name || "Image" in name -> "🖼️"
+    "Vidéos" in name || "Vidéo" in name -> "🎬"
+    "vocaux" in name -> "🎙️"
+    "Audio" in name -> "🎵"
+    "Document" in name -> "📄"
+    "GIF" in name -> "🎞️"
+    "Sticker" in name -> "😀"
+    "Statut" in name -> "⭕"
     else -> "📁"
 }
 
@@ -117,7 +129,7 @@ fun WaScreen(vm: MainViewModel, a: Actions) {
     }
 
     DetailScaffold(
-        "WhatsApp", { vm.screen = Screen.HOME },
+        "Médias des applis", { vm.screen = Screen.HOME },
         bottomBar = {
             if (selFiles.isNotEmpty()) {
                 BottomAction("Supprimer ${selFiles.size} fichiers · ${formatBytes(selFiles.sumOf { it.size })}") {
@@ -128,15 +140,15 @@ fun WaScreen(vm: MainViewModel, a: Actions) {
     ) { pad ->
         when {
             tree == null -> InfoPanel(
-                pad, "Autoriser le dossier WhatsApp",
-                "Depuis Android 11, une appli ne peut lire les médias de WhatsApp que si tu lui donnes le dossier. " +
+                pad, "Autoriser le dossier des applis",
+                "Depuis Android 11, une appli ne peut lire les médias des autres applis (WhatsApp, Telegram, Instagram…) que si tu lui donnes le dossier. " +
                     "Dans l'écran qui s'ouvre : ouvre « Android », puis « media », puis appuie sur « Utiliser ce dossier ».",
                 "Choisir le dossier"
             ) { a.pickWa() }
             cats == null -> Loading(pad)
             cats.isEmpty() -> InfoPanel(
-                pad, "Aucun média WhatsApp trouvé",
-                "Vérifie que tu as bien choisi le dossier « Android/media ».",
+                pad, "Aucun média d'appli trouvé",
+                "Vérifie que tu as bien choisi le dossier « Android/media » (celui qui contient les dossiers des applis : com.whatsapp, org.telegram.messenger…).",
                 "Choisir à nouveau"
             ) { a.pickWa() }
             else -> LazyColumn(
@@ -149,7 +161,7 @@ fun WaScreen(vm: MainViewModel, a: Actions) {
                     GlassCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                "${formatBytes(cats.sumOf { c -> c.files.filter { includeSent || !it.sent }.sumOf { it.size } })} de médias WhatsApp",
+                                "${formatBytes(cats.sumOf { c -> c.files.filter { includeSent || !it.sent }.sumOf { it.size } })} de médias (toutes applis)",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
                             )

@@ -32,13 +32,38 @@ object LlmClient {
         }
     }
 
-    fun chat(s: AgentSettings, messages: JSONArray, tools: JSONArray): Reply {
+    /** Vrai si le fournisseur refuse les outils pour ce modèle (« tool calling not accepted… »). */
+    fun isToolRefusal(e: Exception): Boolean {
+        val m = (e.message ?: "").lowercase()
+        return "tool" in m && ("not accepted" in m || "not supported" in m || "unsupported" in m ||
+            "not allowed" in m || "invalid" in m || "400" in m)
+    }
+
+    fun chat(s: AgentSettings, messages: JSONArray, tools: JSONArray?): Reply {
+        return try {
+            chatOnce(s, messages, tools)
+        } catch (e: Exception) {
+            // Certains modèles acceptent le chat mais refusent les outils : on retente SANS outils
+            // pour que la discussion simple fonctionne toujours (correctif v3.1, point 2).
+            if (tools != null && tools.length() > 0 && isToolRefusal(e)) {
+                chatOnce(s, messages, null)
+            } else {
+                throw e
+            }
+        }
+    }
+
+    private fun chatOnce(s: AgentSettings, messages: JSONArray, tools: JSONArray?): Reply {
         val url = URL(s.baseUrl.trim().trimEnd('/') + "/chat/completions")
         val body = JSONObject()
             .put("model", s.model.trim())
             .put("messages", messages)
-            .put("tools", tools)
-            .put("tool_choice", "auto")
+        // Les outils ne sont envoyés QUE si l'appelant les demande (mode agent).
+        // Un simple message de discussion ne part jamais avec tools/tool_choice.
+        if (tools != null && tools.length() > 0) {
+            body.put("tools", tools)
+            body.put("tool_choice", "auto")
+        }
         val conn = url.openConnection() as HttpURLConnection
         try {
             conn.requestMethod = "POST"

@@ -217,7 +217,7 @@ fun SignatureFooter(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
-            "© 2026 Prince Simbi · Tous droits réservés",
+            "© 2027 Prince Simbi · Tous droits réservés",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.outline
         )
@@ -399,12 +399,18 @@ fun A11yHelpDialog(onDismiss: () -> Unit) {
         title = { Text("Activer le nettoyage 1 clic") },
         text = {
             Text(
-                "Android bloque par défaut l'accessibilité pour les apps installées hors Play Store. " +
-                    "Fais dans cet ordre :\n\n" +
-                    "1. Appuie sur « Accessibilité », ouvre « Applications installées » (ou « Services téléchargés »), " +
-                    "choisis SiryxCleaner et essaie de l'activer. Un message de réglage restreint apparaît.\n\n" +
-                    "2. Appuie sur « Infos SiryxCleaner », puis sur ⋮ en haut à droite, puis « Autoriser les paramètres restreints ».\n\n" +
-                    "3. Reviens dans « Accessibilité » et active SiryxCleaner."
+                "Android bloque par défaut l'accessibilité pour les applis installées hors Play Store " +
+                    "(« paramètre restreint — pour votre sécurité, ce paramètre est actuellement indisponible »). " +
+                    "C'est une protection Android : elle se lève UNE seule fois, par toi-même, comme ceci :\n\n" +
+                    "1. Appuie sur « Accessibilité » ci-dessous, ouvre « Applications installées » " +
+                    "(ou « Services téléchargés »), choisis SiryxCleaner et essaie de l'activer : " +
+                    "le message de réglage restreint apparaît.\n\n" +
+                    "2. Quitte les réglages, ouvre Paramètres → Applications → SiryxCleaner → Infos de l'application.\n\n" +
+                    "3. Appuie sur ⋮ (les trois points) en haut à droite, puis sur " +
+                    "« Autoriser les paramètres restreints » et confirme.\n\n" +
+                    "4. Reviens dans Accessibilité et active SiryxCleaner : le blocage a disparu pour de bon.\n\n" +
+                    "Astuce : sur certains téléphones (Samsung, Xiaomi…), la première étape se fait plutôt via " +
+                    "« Applications installées » — le bouton « Infos SiryxCleaner » ci-dessous t'y emmène directement."
             )
         },
         confirmButton = {

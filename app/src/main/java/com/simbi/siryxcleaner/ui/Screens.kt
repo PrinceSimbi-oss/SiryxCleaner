@@ -274,11 +274,11 @@ private fun HomeScreen(vm: MainViewModel, a: Actions) {
         }
         item {
             ToolCardX(
-                "💬", "WhatsApp",
+                "💬", "Médias des applis",
                 when {
-                    vm.waTree == null -> "Choisir le dossier WhatsApp"
+                    vm.waTree == null -> "WhatsApp, Telegram, Instagram… · choisir le dossier"
                     vm.wa == null -> "Appuie pour analyser"
-                    else -> "${formatBytes(vm.wa.orEmpty().sumOf { it.bytes })} de médias"
+                    else -> "${formatBytes(vm.wa.orEmpty().sumOf { it.bytes })} de médias · toutes applis"
                 },
                 accent = Mint
             ) { vm.open(Screen.WA) }
@@ -493,7 +493,40 @@ fun PermRow(label: String, button: String, onClick: () -> Unit) {
 
 // ---------------------------------------------------------------- CACHE
 
+/**
+ * Correctif v3.1 (point 5) : demande à Android de libérer les caches.
+ * L'ancien code lançait ACTION_CLEAR_APP_CACHE sans rien d'autre : sur la plupart des
+ * téléphones cet intent n'a pas d'écran système à ouvrir, donc « rien ne se passait ».
+ * Ici on ouvre le vrai écran système « Nettoyage du cache » (ACTION_CLEAR_APP_CACHE via
+ * StorageManager.ACTION_CLEAR_APP_CACHE) et, si le téléphone n'en a pas, on bascule sur
+ * les infos de SiryxCleaner puis on explique le repli par appli. Le bouton fait donc
+ * TOUJOURS quelque chose de visible.
+ */
 private fun requestAndroidCacheCleanup(context: Context, onUnavailable: () -> Unit) {
+    // 1) Écran système de nettoyage global des caches (quand le constructeur le fournit)
+    val sys = Intent(StorageManager.ACTION_CLEAR_APP_CACHE).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    try {
+        if (sys.resolveActivity(context.packageManager) != null) {
+            context.startActivity(sys)
+            return
+        }
+    } catch (_: Exception) { /* on tente le repli ci-dessous */ }
+
+    // 2) Repli : infos de SiryxCleaner (prouve que le bouton réagit) + message clair
+    try {
+        val infos = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:${context.packageName}")
+        ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        context.startActivity(infos)
+    } catch (_: Exception) { /* rien d'autre à ouvrir */ }
+    onUnavailable()
+}
+
+// Ancienne version conservée en référence (ne plus utiliser) :
+private fun requestAndroidCacheCleanupLegacy(context: Context, onUnavailable: () -> Unit) {
     val intent = Intent(StorageManager.ACTION_CLEAR_APP_CACHE)
     try {
         if (intent.resolveActivity(context.packageManager) == null) onUnavailable()
@@ -527,7 +560,7 @@ private fun CacheScreen(vm: MainViewModel) {
                 Button(
                     onClick = {
                         requestAndroidCacheCleanup(ctx) {
-                            vm.message = "Le nettoyage système n'est pas disponible sur cet appareil. Ouvre les réglages de chaque application pour vider son cache."
+                            vm.message = "Ton téléphone n'a pas d'écran système de nettoyage global : je t'ai ouvert les infos de SiryxCleaner. Pour les autres applis, ouvre leurs réglages ci-dessous et appuie sur « Vider le cache », ou utilise le nettoyage 1 clic (accessibilité)."
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(52.dp)
@@ -569,7 +602,7 @@ private fun CacheScreen(vm: MainViewModel) {
                                 Button(
                                     onClick = {
                                         requestAndroidCacheCleanup(ctx) {
-                                            vm.message = "Le nettoyage global n'est pas disponible. Ouvre les réglages d'une application ci-dessous."
+                                            vm.message = "Nettoyage global indisponible sur ce téléphone : ouvre une appli ci-dessous (bouton « Vider le cache »), ou active le nettoyage 1 clic avec l'accessibilité."
                                         }
                                     },
                                     modifier = Modifier.fillMaxWidth().height(52.dp)

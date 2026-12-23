@@ -30,7 +30,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -152,8 +154,13 @@ fun AgentScreen(vm: MainViewModel) {
     val listState = rememberLazyListState()
     val msgs = vm.chat
 
-    LaunchedEffect(msgs.size, vm.agentBusy) {
-        if (msgs.isNotEmpty()) listState.animateScrollToItem(msgs.size)
+    // Hauteur du clavier : on suit son ouverture/fermeture pour rester collé au dernier message.
+    val imeBottom = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)
+
+    LaunchedEffect(msgs.size, vm.agentBusy, imeBottom) {
+        if (msgs.isNotEmpty()) {
+            runCatching { listState.animateScrollToItem(msgs.size) }
+        }
     }
 
     deleteAsk?.let { m ->
@@ -205,7 +212,12 @@ fun AgentScreen(vm: MainViewModel) {
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.background, tonalElevation = 3.dp) {
                 Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(12.dp),
+                    // Correctif v3.1 (point 1) : UN SEUL padding système.
+                    // Avant : navigationBarsPadding() + imePadding() s'additionnaient quand le
+                    // clavier sortait → grand vide entre le clavier et le champ de saisie.
+                    // imePadding() seul vaut max(barre de navigation, clavier) : la barre reste
+                    // collée au clavier, sans espace vide, et ne remonte pas « au-dessus ».
+                    Modifier.fillMaxWidth().imePadding().padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.Bottom
                 ) {
                     OutlinedTextField(
@@ -238,11 +250,14 @@ fun AgentScreen(vm: MainViewModel) {
             }
         }
     ) { pad ->
+        // On consomme les insets clavier/istème ici : Scaffold les a déjà comptés dans « pad »,
+        // les réappliquer en plus créerait un double décalage (vide au-dessus du clavier).
+        val contentMod = Modifier.consumeWindowInsets(pad)
         if (msgs.isEmpty()) {
-            AgentIntro(Modifier.padding(pad), vm)
+            AgentIntro(contentMod.padding(pad), vm)
         } else {
             LazyColumn(
-                Modifier.padding(pad).fillMaxSize(),
+                contentMod.padding(pad).fillMaxSize(),
                 state = listState,
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)

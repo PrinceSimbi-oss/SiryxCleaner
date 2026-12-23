@@ -202,7 +202,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val tree = waTree ?: return
         track {
             wa = withContext(Dispatchers.IO) {
-                runCatching { PhoneScanner.scanWhatsApp(ctx, tree) }.getOrDefault(emptyList())
+                // Correctif v3.1 (points 7+8) : scanne TOUTES les applis médias
+                // (WhatsApp, Telegram, Instagram, TikTok, Messenger…), plus seulement WhatsApp.
+                runCatching { PhoneScanner.scanMediaApps(ctx, tree) }
+                    .recoverCatching { PhoneScanner.scanWhatsApp(ctx, tree) }
+                    .getOrDefault(emptyList())
             }
         }
     }
@@ -322,7 +326,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveWaTree(uri: Uri) {
         val id = DocumentsContract.getTreeDocumentId(uri)
-        if (!id.endsWith("Android/media")) {
+        if (!id.endsWith("Android/media") && !id.endsWith("Android") && !id.endsWith("media")) {
             message = "Mauvais dossier. Ouvre « Android », puis « media », puis « Utiliser ce dossier »."
             return
         }
@@ -342,10 +346,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             status = "Suppression…"
             val deleted = withContext(Dispatchers.IO) { PhoneScanner.deleteWaFiles(ctx, tree, files) }
             val ids = deleted.map { it.docId }.toSet()
+            val failed = files.size - deleted.size
             wa = wa
                 ?.map { c -> WaCategory(c.name, c.files.filter { it.docId !in ids }) }
                 ?.filter { it.files.isNotEmpty() }
-            message = "${deleted.size} fichiers supprimés · ${formatBytes(deleted.sumOf { it.size })} libérés"
+            message = if (failed > 0) {
+                "${deleted.size} fichiers supprimés · ${formatBytes(deleted.sumOf { it.size })} libérés · $failed échec(s) (fichier verrouillé ou déjà parti)"
+            } else {
+                "${deleted.size} fichiers supprimés · ${formatBytes(deleted.sumOf { it.size })} libérés"
+            }
             status = ""
             busy = false
             refreshStorageNow()
@@ -390,12 +399,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun pickModel(xai: Boolean, ids: List<String>): String {
-        val bad = listOf("image", "imagine", "vision", "embed", "whisper", "tts", "guard", "audio", "video")
+        // Modèles à EXCLURE : pas de chat completions texte, ou pas de tool calling
+        // (image/vision/embeddings, synthèse vocale Orphee, transcription Whisper, TTS, guard…)
+        val bad = listOf(
+            "image", "imagine", "vision", "embed", "whisper", "tts", "guard", "audio", "video",
+            "orphee", "playai", "llama-guard", "safety", "moderation"
+        )
         val ok = ids.filter { id -> bad.none { id.contains(it, ignoreCase = true) } }
+        // Modèles compatibles « appel de fonctions / utilisation d'outils » (console Groq, décembre 2027) :
+        // GPT OSS 120B / 20B (raisonnement + outils + texte-à-texte) et Qwen 3 27B (raisonnement + outils).
+        // Llama n'est PAS dans la liste Groq « outils » de la capture : on ne le propose qu'en dernier recours.
         val wanted = if (xai) listOf("grok-4-fast", "grok-4", "grok-3", "grok-3-mini")
-        else listOf("llama-3.3-70b-versatile", "llama-3.1-70b", "llama")
+        else listOf(
+            "openai/gpt-oss-120b", "gpt-oss-120b",
+            "openai/gpt-oss-20b", "gpt-oss-20b",
+            "qwen/qwen3-32b", "qwen3-32b", "qwen/qwen3-27b", "qwen3-27b", "qwen/qwen3", "qwen3",
+            "llama-3.3-70b-versatile", "llama-3.1-70b", "llama"
+        )
         for (w in wanted) ok.firstOrNull { it.startsWith(w) }?.let { return it }
-        return ok.firstOrNull() ?: if (xai) "grok-3-mini" else "llama-3.3-70b-versatile"
+        return ok.firstOrNull() ?: if (xai) "grok-3-mini" else "openai/gpt-oss-120b"
     }
 
     /** L'utilisateur colle seulement sa clé : fournisseur, adresse et modèle sont trouvés automatiquement. */
@@ -466,6 +488,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         agentJob?.cancel()
     }
 
+    /**
+     * Discussion simple ou vraie tâche de nettoyage ?
+     * Correctif v3.1 (point 2) : un message de discussion (« bonjour », « qui es-tu ? »…)
+     * part SANS outils, donc jamais d'erreur 400 « tool calling » pour juste discuter.
+     * Les mots-clés « tâche » basculent en mode agent (avec outils).
+     */
+    private fun isSimpleChat(t: String): Boolean {
+        val s = " " + t.lowercase().trim() + " "
+        val taskWords = listOf(
+            "nettoie", "nettoyer", "supprime", "supprimer", "efface", "effacer", "vide", "vider",
+            "trouve", "trouver", "cherche", "chercher", "recherche", "localise", "retrouve",
+            "doublon", "gros fichier", "plus gros", "plus lourds", "plus lourdes", "prend le plus de place",
+            "prend beaucoup de place", "espace", "stockage", "ménage", "menage", "range", "ranger",
+            "déplace", "deplace", "déplacer", "renomme", "renommer", "crée", "cree", "créer", "nouveau dossier",
+            "nouveau fichier", "junk", "temporaire", "temporaires", "cache", "whatsapp", "fichier", "fichiers",
+            "dossier", "dossiers", "photo", "photos", "vidéo", "video", "apk", "archive", "archives",
+            "pdf", "téléchargement", "telechargement", "analyse", "analyse-moi", "scan", "scanne"
+        )
+        if (taskWords.any { it in s }) return false
+        val greetings = listOf(
+            "bonjour", "salut", "bonsoir", "hello", "coucou", "merci", "super", "cool", "parfait",
+            "qui es-tu", "qui es tu", "ton nom", "tu fais quoi", "que fais-tu", "tes capacités",
+            "tes capacites", "comment vas-tu", "comment ça va", "comment ca va", "aide", "aide-moi",
+            "peux-tu m'aider", "raconte", "discute", "discutons", "blague", "histoire", "opinion",
+            "penses-tu", "pense-tu", "question", "explique", "c'est quoi", "c est quoi", "qu'est-ce que",
+            "qu est-ce que", "salut manus", "bonjour manus"
+        )
+        if (greetings.any { it in s }) return true
+        // Message court sans mot « tâche » : plutôt une discussion qu'une instruction.
+        return t.trim().split(Regex("\\s+")).size <= 6
+    }
+
     fun askAgent(text: String) {
         val t = text.trim()
         if (agentBusy || t.isEmpty()) return
@@ -476,7 +530,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         chat += ChatMsg(ChatRole.USER, t)
         history.put(JSONObject().put("role", "user").put("content", t))
-        agentJob = viewModelScope.launch { runAgent(cfg) }
+        val simple = isSimpleChat(t)
+        agentJob = viewModelScope.launch { runAgent(cfg, useTools = !simple) }
     }
 
     private fun systemPrompt(): String =
@@ -499,7 +554,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         history = n
     }
 
-    private suspend fun runAgent(cfg: AgentSettings) {
+    /** Modèle déjà connu pour refuser les outils : on ne lui renvoie plus jamais d'outils. */
+    private var modelRejectsTools = false
+
+    private suspend fun runAgent(cfg: AgentSettings, useTools: Boolean = true) {
         agentBusy = true
         try {
             var rounds = 0
@@ -508,8 +566,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 trimHistory()
                 val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt()))
                 for (i in 0 until history.length()) msgs.put(history.get(i))
-                val reply = withContext(Dispatchers.IO) {
-                    LlmClient.chat(cfg, msgs, AgentTools.schema(cfg.allowRead))
+                // Discussion simple (ou modèle qui refuse les outils) : aucun outil envoyé.
+                val sendTools = useTools && !modelRejectsTools
+                val tools = if (sendTools) AgentTools.schema(cfg.allowRead) else null
+                val reply = try {
+                    withContext(Dispatchers.IO) { LlmClient.chat(cfg, msgs, tools) }
+                } catch (e: Exception) {
+                    if (sendTools && LlmClient.isToolRefusal(e)) {
+                        modelRejectsTools = true
+                        withContext(Dispatchers.IO) { LlmClient.chat(cfg, msgs, null) }
+                    } else {
+                        throw e
+                    }
                 }
                 history.put(reply.assistantMessage)
                 if (reply.toolCalls.isEmpty()) {

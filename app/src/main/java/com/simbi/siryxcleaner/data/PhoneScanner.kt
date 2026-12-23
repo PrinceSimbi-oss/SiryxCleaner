@@ -298,6 +298,122 @@ object PhoneScanner {
         return if (business) "$fr (Business)" else fr
     }
 
+    /**
+     * Applications dont on nettoie les médias (correctif v3.1, point 8) :
+     * on ne s'arrête plus à WhatsApp — Telegram, Instagram, TikTok, Messenger,
+     * Snapchat, Viber, Signal… et leurs variantes « Business » sont traités aussi.
+     * Chaque entrée : (package, nom affiché, suffixe business).
+     */
+    private val mediaApps = listOf(
+        Triple("com.whatsapp", "WhatsApp", ""),
+        Triple("com.whatsapp.w4b", "WhatsApp", " Business"),
+        Triple("org.telegram.messenger", "Telegram", ""),
+        Triple("org.telegram.messenger.web", "Telegram", " Web"),
+        Triple("com.instagram.android", "Instagram", ""),
+        Triple("com.zhiliaoapp.musically", "TikTok", ""),
+        Triple("com.ss.android.ugc.trill", "TikTok", " Lite"),
+        Triple("com.facebook.orca", "Messenger", ""),
+        Triple("com.facebook.katana", "Facebook", ""),
+        Triple("com.snapchat.android", "Snapchat", ""),
+        Triple("com.viber.voip", "Viber", ""),
+        Triple("org.thoughtcrime.securesms", "Signal", ""),
+        Triple("com.google.android.apps.messaging", "Messages Google", ""),
+        Triple("com.skype.raider", "Skype", ""),
+        Triple("com.discord", "Discord", ""),
+        Triple("jp.naver.line.android", "LINE", ""),
+        Triple("com.kakao.talk", "KakaoTalk", "")
+    )
+
+    /** Nom convivial d'un dossier média d'appli (WhatsApp « WhatsApp Images » → « Images »…). */
+    private fun niceMediaName(raw: String, appLabel: String): String {
+        val base = raw.substringAfterLast('/').trim()
+        val stripped = base
+            .removePrefix(appLabel).removePrefix("$appLabel ").removePrefix("WhatsApp ")
+            .removePrefix("Telegram ").removePrefix("Instagram ").removePrefix("TikTok ")
+            .trim()
+        val fr = when (stripped.lowercase()) {
+            "", "media" -> "Médias"
+            "images", "image" -> "Images"
+            "video", "videos" -> "Vidéos"
+            "audio", "audios" -> "Audio"
+            "voice notes", "voicenotes", "voice" -> "Messages vocaux"
+            "documents", "document" -> "Documents"
+            "animated gifs", "gifs", "gif" -> "GIF animés"
+            "stickers", "sticker" -> "Stickers"
+            "statuses", "status", "stories" -> "Statuts"
+            else -> stripped.ifBlank { base }
+        }
+        return fr
+    }
+
+    /**
+     * Scan multi-applications (correctif v3.1, points 7 + 8).
+     * Pour CHAQUE appli de [mediaApps] présente dans Android/media :
+     *  - WhatsApp/Telegram : dossier « WhatsApp/Media » (ou « Telegram ») et ses catégories ;
+     *  - autres applis : le dossier de l'appli et ses sous-dossiers médias directs.
+     * Les fichiers « Sent » (tes propres envois) sont marqués et masqués par défaut.
+     * Limite par appli pour ne pas scanner tout le téléphone pendant des minutes.
+     */
+    fun scanMediaApps(ctx: Context, tree: Uri): List<WaCategory> {
+        val rootId = DocumentsContract.getTreeDocumentId(tree)
+        val top = children(ctx, tree, rootId)
+        val result = ArrayList<WaCategory>()
+        val maxFilesPerApp = 20_000
+        for ((pkg, label, suffix) in mediaApps) {
+            val pkgDir = top.firstOrNull { it.isDir && it.name == pkg } ?: continue
+            val subDirs = children(ctx, tree, pkgDir.id).filter { it.isDir }
+            // Dossiers « racines » à explorer pour cette appli
+            val roots = ArrayList<Pair<Child, String>>() // (dossier, nom de catégorie de base)
+            for (d in subDirs) {
+                val n = d.name
+                if (n.startsWith("WhatsApp") || n.startsWith("Telegram") || n.equals("media", true) ||
+                    n.equals("Media", true) || n.contains("WhatsApp") || n.contains("Telegram")) {
+                    // Cherche le sous-dossier « Media » (WhatsApp) sinon le dossier lui-même
+                    val mediaSub = children(ctx, tree, d.id)
+                        .firstOrNull { it.isDir && (it.name == "Media" || it.name == "media") }
+                    if (mediaSub != null) {
+                        for (cat in children(ctx, tree, mediaSub.id).filter { it.isDir }) {
+                            if (cat.name.startsWith(".") && cat.name != ".Statuses") continue
+                            roots += cat to niceMediaName(cat.name, label)
+                        }
+                    } else {
+                        roots += d to niceMediaName(n, label)
+                    }
+                }
+            }
+            if (roots.isEmpty()) {
+                // Repli : dossiers directs de l'appli (ex. Instagram, TikTok…)
+                for (d in subDirs) {
+                    if (d.name.startsWith(".")) continue
+                    roots += d to niceMediaName(d.name, label)
+                }
+            }
+            var filesSeen = 0
+            for ((catDir, catName) in roots) {
+                if (filesSeen > maxFilesPerApp) break
+                val files = ArrayList<WaFile>()
+                val stack = ArrayDeque<Pair<String, Boolean>>()
+                stack.add(catDir.id to false)
+                while (stack.isNotEmpty() && filesSeen <= maxFilesPerApp) {
+                    val (dir, inSent) = stack.removeLast()
+                    for (ch in children(ctx, tree, dir)) {
+                        if (ch.isDir) {
+                            stack.add(ch.id to (inSent || ch.name.equals("Sent", true) || ch.name.equals("sent", true)))
+                        } else if (ch.size > 0) {
+                            files += WaFile(ch.id, ch.size, ch.modified, ch.name, inSent)
+                            filesSeen++
+                        }
+                    }
+                }
+                if (files.isNotEmpty()) {
+                    result += WaCategory("$label$suffix · $catName", files)
+                }
+            }
+        }
+        return result.sortedByDescending { it.bytes }
+    }
+
+    /** Ancien scan WhatsApp seul (conservé pour compatibilité). */
     fun scanWhatsApp(ctx: Context, tree: Uri): List<WaCategory> {
         val rootId = DocumentsContract.getTreeDocumentId(tree)
         val top = children(ctx, tree, rootId)

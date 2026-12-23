@@ -1,5 +1,5 @@
 # SiryxCleaner — nettoyeur Android 13+
-**Créé par Prince Simbi** · © 2026 Prince Simbi
+**Créé par Prince Simbi** · © 2027 Prince Simbi
 
 ## Installer sur ton téléphone
 1. Installe **Android Studio** puis ouvre-le.
@@ -46,3 +46,15 @@ Photos/vidéos/audios, accès à l'utilisation (statistiques par appli), notific
 
 ### Confidentialité
 Le nettoyage reste sur le téléphone. L'app demande maintenant l'autorisation Internet uniquement pour l'agent IA : il envoie tes messages et les noms, chemins et tailles de fichiers nécessaires à l'API que tu as choisie. Ta clé reste sur le téléphone.
+
+## Version 3.1 — correctifs demandés (2027)
+**Créé par Prince Simbi** · Portfolio : https://princesimbi.vercel.app
+
+1. **Clavier du chat IA** : la barre de saisie reste collée au clavier, sans grand vide (un seul padding système + `adjustResize`).
+2. **Erreur 400 « tool calling »** : les messages de discussion partent sans outils ; seuls les messages de nettoyage utilisent les outils. Si le modèle refuse les outils, l'app réessaie automatiquement sans outils et ne lui en renvoie plus. Modèles Groq pris en charge d'après la console : GPT OSS 120B/20B et Qwen3 (compatibles outils), Whisper/Orphee exclus (audio).
+3. **Année** : © 2027 Prince Simbi.
+4. **À propos** : lien cliquable vers le portfolio https://princesimbi.vercel.app
+5. **Bouton « Demander à Android de libérer les caches »** : ouvre désormais le vrai écran système quand il existe, sinon les infos de l'appli + explication (avant : rien ne se passait).
+6. **Accessibilité « paramètre restreint »** : dialogue guidé pas à pas pour autoriser les paramètres restreints (Infos de l'appli → ⋮ → « Autoriser les paramètres restreints »), une seule fois.
+7. **Écran WhatsApp** : actions fiabilisées (sélection, inversion, suppression avec bilan d'échecs, repli si le scan multi-apps échoue).
+8. **Toutes les applis** : l'écran devient « Médias des applis » et traite WhatsApp, Telegram, Instagram, TikTok, Messenger, Facebook, Snapchat, Viber, Signal, Discord, LINE, KakaoTalk, Skype et Messages Google (dossiers `Android/media`), plus seulement WhatsApp.
