@@ -11,6 +11,12 @@ import com.simbi.siryxcleaner.ui.SiryxApp
 import com.simbi.siryxcleaner.ui.SiryxTheme
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        @Volatile
+        var isInForeground: Boolean = false
+            private set
+    }
+
     private val vm: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,6 +34,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        isInForeground = true
         vm.onResumed()
+    }
+
+    override fun onPause() {
+        isInForeground = false
+        super.onPause()
     }
 }

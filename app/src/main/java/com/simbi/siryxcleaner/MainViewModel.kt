@@ -13,9 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
 import com.simbi.siryxcleaner.data.AgentSettings
 import com.simbi.siryxcleaner.data.AgentTools
 import com.simbi.siryxcleaner.data.AppEntry
@@ -38,18 +35,20 @@ import com.simbi.siryxcleaner.data.WaCategory
 import com.simbi.siryxcleaner.data.WaFile
 import com.simbi.siryxcleaner.data.VoiceAndImages
 import com.simbi.siryxcleaner.data.formatBytes
-import com.simbi.siryxcleaner.work.ReminderWorker
+import com.simbi.siryxcleaner.work.ReminderScheduler
+import com.simbi.siryxcleaner.work.AgentReplyNotifier
 import java.io.File
+import java.text.Normalizer
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
+import java.util.Calendar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Screen { HOME, OTHER, CACHE, LARGE, SHOTS, DUPS, WA, UNUSED, ABOUT, AGENT, AGENT_SETTINGS, SETTINGS }
+enum class Screen { HOME, OTHER, CACHE, LARGE, SHOTS, DUPS, WA, UNUSED, ABOUT, AGENT, AGENT_SETTINGS, SETTINGS, RECLAIM }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx: Context get() = getApplication<Application>()
@@ -84,6 +83,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     var waTree by mutableStateOf(prefs.getString("wa_tree", null)?.let { Uri.parse(it) })
     var reminder by mutableStateOf(prefs.getBoolean("reminder", false))
+    var reminderDays by mutableStateOf(
+        prefs.getStringSet("reminder_days", setOf("2", "5", "1"))
+            ?.mapNotNull { it.toIntOrNull() }?.filter { it in Calendar.SUNDAY..Calendar.SATURDAY }?.toSet()
+            ?.takeIf { it.isNotEmpty() } ?: setOf(Calendar.MONDAY, Calendar.THURSDAY, Calendar.SUNDAY)
+    )
+    var reminderHour by mutableIntStateOf(prefs.getInt("reminder_hour", 19).coerceIn(0, 23))
+    var reminderMinute by mutableIntStateOf(prefs.getInt("reminder_minute", 0).coerceIn(0, 59))
 
     // Réglages de contrôle
     var largeMb by mutableIntStateOf(prefs.getInt("large_mb", 50))
@@ -282,6 +288,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Screen.DUPS -> if (dups == null) doDups()
             Screen.WA -> if (wa == null) doWa()
             Screen.OTHER -> if (breakdown == null && !otherLoading) doOther()
+            Screen.RECLAIM -> {
+                if (hasUsage && apps == null) doApps()
+                if (hasMedia && dups == null) doDups()
+                if (waTree != null && wa == null) doWa()
+            }
             Screen.HOME, Screen.ABOUT, Screen.AGENT, Screen.AGENT_SETTINGS, Screen.SETTINGS -> {}
         }
     }
@@ -488,7 +499,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setVisionModel(m: String) {
         saveAgentSettings(agentCfg.copy(visionModel = m))
-        modelRejectsTools = false
     }
 
     // ------------------------------------------------------------ Vocal + images (v3.2)
@@ -598,29 +608,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Les mots-clés « tâche » basculent en mode agent (avec outils).
      */
     private fun isSimpleChat(t: String): Boolean {
-        val s = " " + t.lowercase().trim() + " "
-        val taskWords = listOf(
-            "nettoie", "nettoyer", "supprime", "supprimer", "efface", "effacer", "vide", "vider",
-            "trouve", "trouver", "cherche", "chercher", "recherche", "localise", "retrouve",
-            "doublon", "gros fichier", "plus gros", "plus lourds", "plus lourdes", "prend le plus de place",
-            "prend beaucoup de place", "espace", "stockage", "ménage", "menage", "range", "ranger",
-            "déplace", "deplace", "déplacer", "renomme", "renommer", "crée", "cree", "créer", "nouveau dossier",
-            "nouveau fichier", "junk", "temporaire", "temporaires", "cache", "whatsapp", "fichier", "fichiers",
-            "dossier", "dossiers", "photo", "photos", "vidéo", "video", "apk", "archive", "archives",
-            "pdf", "téléchargement", "telechargement", "analyse", "analyse-moi", "scan", "scanne"
+        val s = Normalizer.normalize(t.trim().lowercase(), Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "")
+        // Une demande d'action (notamment créer/écrire/modifier un fichier) ne doit
+        // jamais être classée comme conversation sans outils juste parce qu'elle est courte.
+        val actionWords = listOf(
+            "nettoy", "supprim", "effac", "vid", "trouv", "cherch", "recherch", "localis", "retrouv",
+            "doublon", "gros fichier", "plus gros", "plus lourd", "espace", "stockage", "menage", "rang",
+            "deplac", "renomm", "creer", "cree", "ecri", "write", "save", "sauvegard", "enregistr",
+            "fichier", "file", "dossier", "folder", "directory", "document", "pdf", "csv", "txt",
+            "ajout", "add ", "modifi", "edit", "copi", "copy", "move", "delete", "rename", "create",
+            "find", "search", "clean", "cache", "whatsapp", "photo", "video", "apk", "archive",
+            "telecharg", "download", "analyse", "scan", "liste les", "list files", "ouvre", "open"
         )
-        if (taskWords.any { it in s }) return false
+        if (actionWords.any { it in s }) return false
         val greetings = listOf(
             "bonjour", "salut", "bonsoir", "hello", "coucou", "merci", "super", "cool", "parfait",
-            "qui es-tu", "qui es tu", "ton nom", "tu fais quoi", "que fais-tu", "tes capacités",
-            "tes capacites", "comment vas-tu", "comment ça va", "comment ca va", "aide", "aide-moi",
-            "peux-tu m'aider", "raconte", "discute", "discutons", "blague", "histoire", "opinion",
-            "penses-tu", "pense-tu", "question", "explique", "c'est quoi", "c est quoi", "qu'est-ce que",
-            "qu est-ce que", "salut manus", "bonjour manus"
+            "qui es-tu", "qui es tu", "ton nom", "tu fais quoi", "que fais-tu", "tes capacites",
+            "comment vas-tu", "comment ca va", "aide", "aide-moi", "peux-tu m'aider", "raconte",
+            "discute", "discutons", "blague", "histoire", "opinion", "penses-tu", "pense-tu", "question",
+            "explique", "c'est quoi", "c est quoi", "qu'est-ce que", "qu est-ce que", "salut manus", "bonjour manus"
         )
         if (greetings.any { it in s }) return true
-        // Message court sans mot « tâche » : plutôt une discussion qu'une instruction.
-        return t.trim().split(Regex("\\s+")).size <= 6
+        // Tout message ambigu reste en mode outils : tool_choice=auto laisse le modèle
+        // répondre normalement sans appeler de fonction s'il n'en a pas besoin.
+        return false
     }
 
     fun askAgent(text: String) {
@@ -654,12 +666,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 LlmClient.chatWithImages(cfg, text, listOf(image.dataUri), history)
             }
             history.put(reply.assistantMessage)
-            chat += ChatMsg(ChatRole.AGENT, reply.content?.takeIf { it.isNotBlank() } ?: "J'ai regardé l'image, mais je n'ai rien à dire dessus.")
+            val finalText = reply.content?.takeIf { it.isNotBlank() } ?: "J'ai regardé l'image, mais je n'ai rien à dire dessus."
+            chat += ChatMsg(ChatRole.AGENT, finalText)
+            AgentReplyNotifier.notifyIfBackground(ctx, finalText)
         } catch (e: kotlinx.coroutines.CancellationException) {
             chat += ChatMsg(ChatRole.STEP, "⏹️ Arrêté.")
             throw e
         } catch (e: Exception) {
-            chat += ChatMsg(ChatRole.ERROR, "Analyse d'image impossible : ${e.message ?: e.javaClass.simpleName}")
+            val errorText = "Analyse d'image impossible : ${e.message ?: e.javaClass.simpleName}"
+            chat += ChatMsg(ChatRole.ERROR, errorText)
+            AgentReplyNotifier.notifyIfBackground(ctx, errorText)
         } finally {
             agentBusy = false
         }
@@ -685,9 +701,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         history = n
     }
 
-    /** Modèle déjà connu pour refuser les outils : on ne lui renvoie plus jamais d'outils. */
-    private var modelRejectsTools = false
-
     private suspend fun runAgent(cfg: AgentSettings, useTools: Boolean = true) {
         agentBusy = true
         try {
@@ -697,22 +710,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 trimHistory()
                 val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt()))
                 for (i in 0 until history.length()) msgs.put(history.get(i))
-                // Discussion simple (ou modèle qui refuse les outils) : aucun outil envoyé.
-                val sendTools = useTools && !modelRejectsTools
+                // Seules les salutations/conversations explicites sont sans outils.
+                // Un échec API ne désactive jamais les outils pour la tâche suivante.
+                val sendTools = useTools
                 val tools = if (sendTools) AgentTools.schema(cfg.allowRead) else null
-                val reply = try {
-                    withContext(Dispatchers.IO) { LlmClient.chat(cfg, msgs, tools) }
-                } catch (e: Exception) {
-                    if (sendTools && LlmClient.isToolRefusal(e)) {
-                        modelRejectsTools = true
-                        withContext(Dispatchers.IO) { LlmClient.chat(cfg, msgs, null) }
-                    } else {
-                        throw e
-                    }
-                }
+                val reply = withContext(Dispatchers.IO) { LlmClient.chat(cfg, msgs, tools) }
                 history.put(reply.assistantMessage)
                 if (reply.toolCalls.isEmpty()) {
-                    chat += ChatMsg(ChatRole.AGENT, reply.content?.takeIf { it.isNotBlank() } ?: "Terminé.")
+                    val finalText = reply.content?.takeIf { it.isNotBlank() } ?: "Terminé."
+                    chat += ChatMsg(ChatRole.AGENT, finalText)
+                    AgentReplyNotifier.notifyIfBackground(ctx, finalText)
                     return
                 }
                 if (!reply.content.isNullOrBlank()) chat += ChatMsg(ChatRole.AGENT, reply.content)
@@ -723,7 +730,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             }
-            chat += ChatMsg(ChatRole.ERROR, "J'ai fait beaucoup d'étapes sans conclure. Reformule ou précise ta demande.")
+            val limitText = "J'ai fait beaucoup d'étapes sans conclure. Reformule ou précise ta demande."
+            chat += ChatMsg(ChatRole.ERROR, limitText)
+            AgentReplyNotifier.notifyIfBackground(ctx, limitText)
         } catch (e: CancellationException) {
             chat += ChatMsg(ChatRole.STEP, "⏹️ Arrêté.")
             // l'historique doit rester valide : on retire un éventuel appel d'outil sans réponse
@@ -731,7 +740,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             throw e
         } catch (e: Exception) {
             repairHistory()
-            chat += ChatMsg(ChatRole.ERROR, "Problème avec l'API : ${e.message ?: e.javaClass.simpleName}")
+            val errorText = "Problème avec l'API : ${e.message ?: e.javaClass.simpleName}"
+            chat += ChatMsg(ChatRole.ERROR, errorText)
+            AgentReplyNotifier.notifyIfBackground(ctx, errorText)
         } finally {
             chat.forEach { it.pending?.decide(false) }
             agentBusy = false
@@ -793,15 +804,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun updateReminder(on: Boolean) {
         reminder = on
         prefs.edit().putBoolean("reminder", on).apply()
-        val wm = WorkManager.getInstance(ctx)
-        if (on) {
-            wm.enqueueUniquePeriodicWork(
-                "siryxcleaner_reminder",
-                ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<ReminderWorker>(3, TimeUnit.DAYS).build()
-            )
-        } else {
-            wm.cancelUniqueWork("siryxcleaner_reminder")
+        ReminderScheduler.replaceSchedule(ctx)
+    }
+
+    fun toggleReminderDay(day: Int) {
+        val next = reminderDays.toMutableSet().apply {
+            if (day in this) {
+                if (size > 1) remove(day) else return
+            } else add(day)
         }
+        reminderDays = next
+        prefs.edit().putStringSet("reminder_days", next.map { it.toString() }.toSet()).apply()
+        if (reminder) ReminderScheduler.replaceSchedule(ctx)
+    }
+
+    fun updateReminderTime(hour: Int, minute: Int) {
+        reminderHour = hour.coerceIn(0, 23)
+        reminderMinute = minute.coerceIn(0, 59)
+        prefs.edit().putInt("reminder_hour", reminderHour).putInt("reminder_minute", reminderMinute).apply()
+        if (reminder) ReminderScheduler.replaceSchedule(ctx)
     }
 }

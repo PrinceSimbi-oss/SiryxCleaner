@@ -2,6 +2,7 @@
 
 package com.simbi.siryxcleaner.ui
 
+import android.app.TimePickerDialog
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -788,6 +789,15 @@ private fun StatusRow(label: String, ok: Boolean, action: String, onClick: () ->
 @Composable
 fun SettingsScreen(vm: MainViewModel, a: Actions) {
     val ctx = LocalContext.current
+    val reminderTimePicker = remember(ctx, vm.reminderHour, vm.reminderMinute) {
+        TimePickerDialog(
+            ctx,
+            { _, hour, minute -> vm.updateReminderTime(hour, minute) },
+            vm.reminderHour,
+            vm.reminderMinute,
+            true
+        )
+    }
     DetailScaffold("Réglages", { vm.screen = Screen.HOME }) { pad ->
         LazyColumn(
             Modifier.padding(pad),
@@ -838,7 +848,7 @@ fun SettingsScreen(vm: MainViewModel, a: Actions) {
                         Column(Modifier.weight(1f)) {
                             Text("Rappel de nettoyage", fontWeight = FontWeight.SemiBold)
                             Text(
-                                "Notification (tous les 3 jours) si le stockage dépasse 80 %.",
+                                "Notification les jours cochés, à l'heure choisie, si le stockage dépasse 80 %.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -847,6 +857,35 @@ fun SettingsScreen(vm: MainViewModel, a: Actions) {
                             if (on && !vm.hasNotif) a.askNotif()
                             vm.updateReminder(on)
                         })
+                    }
+                    Column(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Jours de rappel", fontWeight = FontWeight.Medium)
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                2 to "Lun", 3 to "Mar", 4 to "Mer", 5 to "Jeu",
+                                6 to "Ven", 7 to "Sam", 1 to "Dim"
+                            ).forEach { (day, label) ->
+                                FilterChip(
+                                    selected = day in vm.reminderDays,
+                                    onClick = { vm.toggleReminderDay(day) },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                        OutlinedButton(onClick = { reminderTimePicker.show() }) {
+                            Text("Heure : ${String.format("%02d:%02d", vm.reminderHour, vm.reminderMinute)}")
+                        }
+                        Text(
+                            "Android peut décaler légèrement l'envoi pour économiser la batterie. Au moins un jour doit rester coché.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

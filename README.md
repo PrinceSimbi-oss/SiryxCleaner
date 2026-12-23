@@ -1,6 +1,6 @@
 # SiryxCleaner — nettoyeur Android 13+
 
-**Créé par Prince Simbi** · © 2027 Prince Simbi · Version **3.6** (code 11)
+**Créé par Prince Simbi** · © 2027 Prince Simbi · Version **3.7** (code 12)
 Portfolio : https://princesimbi.vercel.app
 
 Application de nettoyage Android (Android 13 et supérieur) : analyse du stockage,
@@ -10,10 +10,10 @@ applis inutilisées, fichiers temporaires et résidus, avec un **agent IA** int�
 toute suppression ou déplacement demande ton accord. L'agent accepte désormais
 aussi les **vocaux** (transcrits par Whisper) et les **images** (analyse vision).
 
-## Télécharger l'APK (version 3.6)
+## Télécharger l'APK (version 3.7)
 
-- **Release GitHub v3.6** : https://github.com/PrinceSimbi-oss/SiryxCleaner/releases/tag/v3.6
-  (fichier `SiryxCleaner-v3_6.apk` — installe-le directement sur ton téléphone)
+- **Release GitHub v3.7** : https://github.com/PrinceSimbi-oss/SiryxCleaner/releases/tag/v3.7
+  (fichier `SiryxCleaner-v3_7.apk` — installe-le directement sur ton téléphone)
 - Ou via **Actions → Build SiryxCleaner APK → Artifacts → SiryxCleaner-APK**
   (artefact valable 30 jours).
 
@@ -44,7 +44,26 @@ les images jointes sont envoyées au modèle vision uniquement à l'envoi.
 > Ce journal est maintenu à chaque nouvelle version : chaque entrée décrit
 > ce qui a été ajouté ou corrigé dans la version concernée.
 
-### Version 3.6 — Accessibilité débloquée et bouton cache qui agit immédiatement *(actuelle)*
+### Version 3.7 — Appels d'outils fiables, notifications, horaires et récupération depuis l'accueil *(actuelle)*
+
+- **Erreur API 400 sur les actions fichier corrigée** : une erreur d'API ne marque plus
+  durablement le modèle comme incapable d'utiliser des outils et ne relance plus en
+  silence la tâche sans outils. Les demandes ambiguës et les instructions de fichiers
+  (créer, écrire, déplacer, chercher, etc.) sont envoyées avec les outils en mode
+  `auto`. En cas de modèle incompatible, l'app l'indique clairement et ne prétend pas
+  que l'action a été effectuée.
+- **Notification de réponse de l'agent** : si tu quittes SiryxCleaner pendant une
+  tâche, une notification apparaît quand l'agent a terminé. Elle ne révèle pas le
+  contenu de la réponse sur l'écran verrouillé; touche-la pour revenir au chat.
+- **Rappels personnalisables** : coche les jours de la semaine et choisis l'heure.
+  Le rappel se déclenche si le stockage dépasse 80 %; Android peut retarder légèrement
+  l'envoi selon les économies de batterie. Au moins un jour reste sélectionné.
+- **Récupération depuis le tableau de bord** : après « Analyser mon téléphone », le
+  bouton **« Récupérer de l'espace »** ouvre un récapitulatif avec les actions concrètes
+  pour caches, doublons et anciens médias. Les fichiers personnels restent à sélectionner
+  et confirmer; le chiffre annoncé reste une estimation, pas une promesse de suppression.
+
+### Version 3.6 — Accessibilité débloquée et bouton cache qui agit immédiatement
 
 - **Bouton cache réparé définitivement** : l'ancien bouton attendait un écran système
   « vider tous les caches » qui n'existe pas sur la plupart des téléphones, d'où le

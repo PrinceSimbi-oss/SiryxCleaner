@@ -183,6 +183,7 @@ fun SiryxApp(vm: MainViewModel) {
         ) { screen ->
             when (screen) {
                 Screen.HOME -> HomeScreen(vm, actions)
+                Screen.RECLAIM -> ReclaimScreen(vm)
                 Screen.OTHER -> OtherScreen(vm, actions)
                 Screen.ABOUT -> AboutScreen(vm)
                 Screen.AGENT -> AgentScreen(vm)
@@ -339,7 +340,7 @@ private fun HomeScreen(vm: MainViewModel, a: Actions) {
                     Column(Modifier.weight(1f)) {
                         Text("Rappel de nettoyage", fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Une notification (tous les 3 jours) si le stockage dépasse 80 %.",
+                            "Notification les jours et à l'heure choisis si le stockage dépasse 80 %.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -455,6 +456,80 @@ private fun Hero(vm: MainViewModel) {
                 color = MaterialTheme.colorScheme.secondary,
                 fontWeight = FontWeight.Medium
             )
+            Spacer(Modifier.height(6.dp))
+            Button(
+                onClick = { vm.open(Screen.RECLAIM) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            ) { Text("Récupérer de l'espace") }
+        }
+    }
+}
+
+@Composable
+private fun ReclaimScreen(vm: MainViewModel) {
+    val cutoff = System.currentTimeMillis() - 30L * 86_400_000L
+    val cacheBytes = vm.apps.orEmpty().sumOf { it.cache }
+    val duplicateBytes = vm.dups.orEmpty().sumOf { it.wasted }
+    val oldMediaBytes = vm.wa.orEmpty().sumOf { c ->
+        c.files.filter { !it.sent && it.modifiedMs < cutoff }.sumOf { it.size }
+    }
+
+    DetailScaffold("Récupérer de l'espace", { vm.screen = Screen.HOME }) { pad ->
+        LazyColumn(
+            Modifier.padding(pad),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Choisis ce que tu veux libérer", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(
+                            "L'estimation n'est pas une suppression. Sélectionne et confirme les fichiers personnels avant de les supprimer. Android peut déjà avoir libéré une partie des caches.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text("Estimation affichée : ${formatBytes(vm.reclaimable)}", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            item {
+                ReclaimActionCard(
+                    "🧹", "Caches des applications", cacheBytes,
+                    "Vérifier les caches puis lancer le nettoyage 1 clic ou le faire appli par appli."
+                ) { vm.open(Screen.CACHE) }
+            }
+            item {
+                ReclaimActionCard(
+                    "👯", "Copies de fichiers identiques", duplicateBytes,
+                    "Choisir les copies à supprimer. Les éléments restent sous ton contrôle."
+                ) { vm.open(Screen.DUPS) }
+            }
+            item {
+                ReclaimActionCard(
+                    "💬", "Anciens médias d'applications", oldMediaBytes,
+                    "Examiner les médias anciens (plus de 30 jours), puis sélectionner ceux à supprimer."
+                ) { vm.open(Screen.WA) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReclaimActionCard(emoji: String, title: String, bytes: Long, description: String, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("$emoji  $title", fontWeight = FontWeight.SemiBold)
+            Text("Estimation : ${formatBytes(bytes)}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Ouvrir les éléments →", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
         }
     }
 }

@@ -20,6 +20,12 @@ class ReminderWorker(private val ctx: Context, params: WorkerParameters) :
 
     @SuppressLint("MissingPermission")
     override suspend fun doWork(): Result {
+        if (!ctx.getSharedPreferences("siryxcleaner", Context.MODE_PRIVATE).getBoolean("reminder", false)) {
+            return Result.success()
+        }
+        // Rappels récurrents aux jours/heures choisis; WorkManager peut différer l'heure
+        // exacte lorsque Android applique ses restrictions de batterie.
+        ReminderScheduler.enqueueNext(ctx)
         val st = PhoneScanner.storage(ctx)
         if (st.total <= 0L || st.usedFraction < 0.80f) return Result.success()
 

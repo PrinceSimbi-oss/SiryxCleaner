@@ -13,8 +13,8 @@ android {
         applicationId = "com.simbi.siryxcleaner"
         minSdk = 33          // Android 13 minimum
         targetSdk = 35
-        versionCode = 11
-        versionName = "3.6"
+        versionCode = 12
+        versionName = "3.7"
     }
 
     buildTypes {

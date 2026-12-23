@@ -74,7 +74,7 @@ Le nettoyage reste sur le téléphone. L'app demande maintenant l'autorisation I
   l'image apparaît dans ta bulle.
 - Le modèle **Orphee** (synthèse vocale Groq) n'est pas utilisé pour la transcription :
   il lit du texte à voix haute, il ne transcrit pas l'audio. Whisper fait la transcription.
-- Historique complet des versions (1.x → 3.6) : voir la section « Historique des
+- Historique complet des versions (1.x → 3.7) : voir la section « Historique des
   versions » du README du dépôt GitHub.
 
 ## Version 3.3 — Barre de saisie refaite + bon modèle vision
@@ -128,6 +128,25 @@ Le nettoyage reste sur le téléphone. L'app demande maintenant l'autorisation I
   puis l'activation dans Accessibilité → SiryxCleaner. Deux boutons numérotés ouvrent
   directement ces écrans.
 - **Sans accessibilité** : touche une appli dans la liste → Stockage → « Vider le cache ».
+
+## Version 3.7 — Outils fiables, notification, horaires et action de récupération
+**Créé par Prince Simbi** · Portfolio : https://princesimbi.vercel.app
+
+- **Erreur API 400 pendant les actions fichier** : les outils ne sont plus désactivés
+  en mémoire après un échec, et l'application ne retente plus silencieusement une tâche
+  sans outils. Les demandes fichier/actions passent en mode outils `auto`; si le modèle
+  ne prend pas en charge les fonctions, l'erreur le dit sans prétendre que le fichier
+  a été modifié.
+- **Notification agent en arrière-plan** : une notification privée annonce la fin
+  d'une réponse si SiryxCleaner n'est plus au premier plan. Appuie dessus pour ouvrir
+  l'application et consulter le chat. Les notifications doivent être autorisées.
+- **Rappels réglables** : choisis les jours cochés et l'heure. Un rappel est envoyé
+  uniquement si le stockage dépasse 80 %. Android peut retarder l'heure affichée en
+  fonction de l'optimisation de batterie.
+- **Récupérer de l'espace** : après l'analyse sur l'accueil, un bouton ouvre un écran
+  avec des actions réelles vers les caches, les doublons et les anciens médias. Les
+  fichiers personnels ne sont pas supprimés automatiquement : tu les sélectionnes et
+  confirmes dans leurs écrans dédiés. Le total reste une estimation.
 
 ## Versions 1.x — Premières bases
 - Création de SiryxCleaner (Android 13+) : analyse du stockage, gros fichiers,

@@ -132,26 +132,17 @@ object LlmClient {
         }
     }
 
-    /** Vrai si le fournisseur refuse les outils pour ce modèle (« tool calling not accepted… »). */
+    /** Vrai uniquement si le message indique explicitement que le modèle ne sait pas appeler des outils. */
     fun isToolRefusal(e: Exception): Boolean {
         val m = (e.message ?: "").lowercase()
-        return "tool" in m && ("not accepted" in m || "not supported" in m || "unsupported" in m ||
-            "not allowed" in m || "invalid" in m || "400" in m)
+        return "tool" in m && listOf(
+            "not accepted", "not supported", "unsupported", "not allowed",
+            "does not support", "tool_choice is none", "tool choice is none"
+        ).any { it in m }
     }
 
-    fun chat(s: AgentSettings, messages: JSONArray, tools: JSONArray?): Reply {
-        return try {
-            chatOnce(s, messages, tools)
-        } catch (e: Exception) {
-            // Certains modèles acceptent le chat mais refusent les outils : on retente SANS outils
-            // pour que la discussion simple fonctionne toujours (correctif v3.1, point 2).
-            if (tools != null && tools.length() > 0 && isToolRefusal(e)) {
-                chatOnce(s, messages, null)
-            } else {
-                throw e
-            }
-        }
-    }
+    /** Ne jamais réessayer silencieusement sans outils : une action fichier ne doit pas devenir du texte fictif. */
+    fun chat(s: AgentSettings, messages: JSONArray, tools: JSONArray?): Reply = chatOnce(s, messages, tools)
 
     /**
      * Discussion avec image(s) : envoie le message au modèle VISION (sans outils),
@@ -235,7 +226,10 @@ object LlmClient {
                         else -> text
                     }
                 } catch (x: Exception) { text }
-                throw IllegalStateException("Erreur $code : ${msg.take(300)}")
+                val toolHint = if (tools != null && tools.length() > 0 && code == 400 && "tool" in msg.lowercase()) {
+                    " Le modèle/API a rejeté l'appel d'outils. Vérifie que le modèle sélectionné prend en charge les fonctions (par ex. GPT-OSS/Qwen3 sur Groq), puis réessaie. La demande n'a pas été exécutée."
+                } else ""
+                throw IllegalStateException("Erreur $code : ${msg.take(300)}$toolHint")
             }
             val msg = JSONObject(text).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
             val content = if (msg.isNull("content")) null else msg.optString("content")
