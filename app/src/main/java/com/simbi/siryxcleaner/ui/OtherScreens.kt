@@ -189,7 +189,7 @@ fun OtherScreen(vm: MainViewModel, a: Actions) {
                             Text("Débloquer le nettoyage en profondeur", fontWeight = FontWeight.Bold)
                             Text(
                                 "Pour retrouver les fichiers cachés et temporaires, Android demande l'accès à tous les fichiers. " +
-                                    "Rien ne quitte ton téléphone.",
+                                    "L'analyse reste sur ton téléphone.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -384,7 +384,7 @@ fun AboutScreen(vm: MainViewModel) {
                     fontWeight = FontWeight.ExtraBold
                 )
             }
-            item { Text("Version 2.1", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text("Version 3.0", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             item {
                 GlassCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -402,7 +402,7 @@ fun AboutScreen(vm: MainViewModel) {
             }
             item {
                 Text(
-                    "Aucune donnée ne quitte ton téléphone : SiryxCleaner n'a pas accès à Internet.",
+                    "Le nettoyage reste 100 % sur ton téléphone. Seul l'agent IA, si tu l'utilises, envoie tes messages et les noms de fichiers nécessaires à l'API que tu as choisie.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

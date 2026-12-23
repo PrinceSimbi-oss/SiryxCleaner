@@ -33,3 +33,16 @@ Photos/vidéos/audios, accès à l'utilisation (statistiques par appli), notific
 2. Dans l'onglet **Actions**, sélectionne **Build SiryxCleaner APK** et ouvre la dernière exécution terminée avec succès.
 3. Dans **Artifacts**, télécharge `SiryxCleaner-APK`, décompresse l'archive et installe `app-debug.apk`.
 4. Le workflow vérifie que le fichier existe à `app/build/outputs/apk/debug/app-debug.apk` avant de publier l'artefact. Celui-ci reste téléchargeable pendant 30 jours.
+
+## Version 3.0 — Agent IA et contrôle total
+**Créé par Prince Simbi**
+
+- **Agent IA** (onglet en haut de l'accueil) : chat avec Grok (xAI) ou Groq. Il analyse le stockage, cherche des fichiers (et donne leur chemin), trouve les doublons et les plus gros fichiers, crée des dossiers et des fichiers (code compris), déplace, renomme, nettoie. Toute suppression, déplacement ou remplacement demande ton accord par un bouton. Résultats cochables, avec « Copier le chemin » et « Voir le dossier ».
+- **Réglages de l'agent** : clé API, adresse de l'API, modèle, lecture du contenu des fichiers texte (désactivée par défaut).
+- **WhatsApp** : filtres d'ancienneté, tri, liste des fichiers avec miniatures, sélection fine, tout / aucun / inverser, option « inclure mes envois ».
+- **Listes de fichiers** : tri (poids, date, nom), tout / aucun / inverser.
+- **Réglages** : seuil des gros fichiers, délai des applis inutilisées, rappel, état de chaque autorisation.
+- **Animations** : transitions entre écrans, cartes en cascade, effet d'appui, pourcentage animé, chat animé.
+
+### Confidentialité
+Le nettoyage reste sur le téléphone. L'app demande maintenant l'autorisation Internet uniquement pour l'agent IA : il envoie tes messages et les noms, chemins et tailles de fichiers nécessaires à l'API que tu as choisie. Ta clé reste sur le téléphone.

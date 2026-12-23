@@ -183,8 +183,8 @@ object PhoneScanner {
         return out
     }
 
-    fun scanLargeFiles(ctx: Context): List<MediaItem> {
-        val sel = "${MediaStore.Files.FileColumns.SIZE} >= $LARGE_FILE_BYTES AND " +
+    fun scanLargeFiles(ctx: Context, minBytes: Long = LARGE_FILE_BYTES): List<MediaItem> {
+        val sel = "${MediaStore.Files.FileColumns.SIZE} >= $minBytes AND " +
             "${MediaStore.Files.FileColumns.MEDIA_TYPE} IN (1,2,3)"
         return queryMedia(ctx, sel, null).sortedByDescending { it.size }.take(300)
     }
@@ -312,16 +312,16 @@ object PhoneScanner {
                 if (!cat.isDir) continue
                 if (cat.name.startsWith(".") && cat.name != ".Statuses") continue
                 val files = ArrayList<WaFile>()
-                val stack = ArrayDeque<String>()
-                stack.add(cat.id)
+                val stack = ArrayDeque<Pair<String, Boolean>>()
+                stack.add(cat.id to false)
                 while (stack.isNotEmpty()) {
-                    val dir = stack.removeLast()
+                    val (dir, inSent) = stack.removeLast()
                     for (ch in children(ctx, tree, dir)) {
                         if (ch.isDir) {
-                            // "Sent" = tes propres envois : on n'y touche jamais
-                            if (ch.name != "Sent") stack.add(ch.id)
+                            // "Sent" = tes propres envois : marqués, masqués par défaut dans l'écran
+                            stack.add(ch.id to (inSent || ch.name == "Sent"))
                         } else if (ch.size > 0) {
-                            files += WaFile(ch.id, ch.size, ch.modified)
+                            files += WaFile(ch.id, ch.size, ch.modified, ch.name, inSent)
                         }
                     }
                 }

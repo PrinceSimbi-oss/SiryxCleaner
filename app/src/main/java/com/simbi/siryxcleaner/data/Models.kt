@@ -43,7 +43,13 @@ data class AppEntry(
     val system: Boolean
 )
 
-data class WaFile(val docId: String, val size: Long, val modifiedMs: Long)
+data class WaFile(
+    val docId: String,
+    val size: Long,
+    val modifiedMs: Long,
+    val name: String = "",
+    val sent: Boolean = false
+)
 
 data class WaCategory(val name: String, val files: List<WaFile>) {
     val bytes: Long get() = files.sumOf { it.size }

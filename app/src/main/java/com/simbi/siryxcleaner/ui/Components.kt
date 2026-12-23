@@ -7,6 +7,13 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.tween
@@ -147,10 +154,31 @@ fun GlassCard(
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
     if (onClick != null) {
-        Card(onClick = onClick, modifier = modifier, shape = shape, colors = colors, border = border) { content() }
+        val source = remember { MutableInteractionSource() }
+        val pressed by source.collectIsPressedAsState()
+        val scale by animateFloatAsState(if (pressed) 0.97f else 1f, spring(dampingRatio = 0.6f), label = "press")
+        Card(
+            onClick = onClick,
+            modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale },
+            shape = shape, colors = colors, border = border, interactionSource = source
+        ) { content() }
     } else {
         Card(modifier = modifier, shape = shape, colors = colors, border = border) { content() }
     }
+}
+
+/** Apparition en cascade (fondu + glissement) : donne vie aux listes. */
+@Composable
+fun Reveal(index: Int, content: @Composable () -> Unit) {
+    var shown by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!shown) delay(index * 55L)
+        shown = true
+    }
+    AnimatedVisibility(
+        visible = shown,
+        enter = fadeIn(tween(380)) + slideInVertically(tween(380)) { it / 5 }
+    ) { content() }
 }
 
 /** Barre empilée : montre d'un coup d'œil ce qui remplit le stockage. */

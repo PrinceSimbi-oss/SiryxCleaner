@@ -16,7 +16,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.RepeatMode
@@ -37,6 +44,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -145,7 +154,9 @@ fun SiryxApp(vm: MainViewModel) {
         }
     )
 
-    BackHandler(enabled = vm.screen != Screen.HOME) { vm.screen = Screen.HOME }
+    BackHandler(enabled = vm.screen != Screen.HOME) {
+        vm.screen = if (vm.screen == Screen.AGENT_SETTINGS) vm.agentSettingsBack else Screen.HOME
+    }
 
     LaunchedEffect(vm.message) {
         vm.message?.let {
@@ -155,22 +166,39 @@ fun SiryxApp(vm: MainViewModel) {
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        when (vm.screen) {
-            Screen.HOME -> HomeScreen(vm, actions)
-            Screen.OTHER -> OtherScreen(vm, actions)
-            Screen.ABOUT -> AboutScreen(vm)
-            Screen.CACHE -> CacheScreen(vm)
-            Screen.LARGE -> MediaListScreen(
-                "Gros fichiers", "Photos, vidéos et audios de plus de 50 Mo, du plus lourd au plus léger.",
-                vm.large, vm, actions
-            )
-            Screen.SHOTS -> MediaListScreen(
-                "Captures d'écran", "Toutes tes captures d'écran, de la plus ancienne à la plus récente.",
-                vm.shots, vm, actions
-            )
-            Screen.DUPS -> DupScreen(vm, actions)
-            Screen.WA -> WaScreen(vm, actions)
-            Screen.UNUSED -> UnusedScreen(vm)
+        AnimatedContent(
+            targetState = vm.screen,
+            transitionSpec = {
+                if (targetState == Screen.HOME) {
+                    (fadeIn(tween(260)) + slideInHorizontally(tween(300)) { -it / 8 }) togetherWith
+                        (fadeOut(tween(180)) + slideOutHorizontally(tween(300)) { it / 8 })
+                } else {
+                    (fadeIn(tween(300)) + slideInHorizontally(tween(320)) { it / 8 }) togetherWith
+                        (fadeOut(tween(180)) + slideOutHorizontally(tween(320)) { -it / 8 })
+                }
+            },
+            label = "nav"
+        ) { screen ->
+            when (screen) {
+                Screen.HOME -> HomeScreen(vm, actions)
+                Screen.OTHER -> OtherScreen(vm, actions)
+                Screen.ABOUT -> AboutScreen(vm)
+                Screen.AGENT -> AgentScreen(vm)
+                Screen.AGENT_SETTINGS -> AgentSettingsScreen(vm)
+                Screen.SETTINGS -> SettingsScreen(vm, actions)
+                Screen.CACHE -> CacheScreen(vm)
+                Screen.LARGE -> MediaListScreen(
+                    "Gros fichiers", "Photos, vidéos et audios de plus de ${vm.largeMb} Mo.",
+                    vm.large, vm, actions
+                )
+                Screen.SHOTS -> MediaListScreen(
+                    "Captures d'écran", "Toutes tes captures d'écran.",
+                    vm.shots, vm, actions
+                )
+                Screen.DUPS -> DupScreen(vm, actions)
+                Screen.WA -> WaScreen(vm, actions)
+                Screen.UNUSED -> UnusedScreen(vm)
+            }
         }
     }
 }
@@ -213,8 +241,18 @@ private fun HomeScreen(vm: MainViewModel, a: Actions) {
         }
 
         item {
+            Reveal(0) {
+                ToolCard(
+                    "✨", "Agent IA",
+                    if (vm.agentCfg.apiKey.isBlank()) "Discute avec ton téléphone · ajoute ta clé API"
+                    else "Demande-lui de chercher, ranger, nettoyer, créer des fichiers",
+                    accent = Violet, badge = "IA"
+                ) { vm.open(Screen.AGENT) }
+            }
+        }
+        item {
             val b = vm.breakdown
-            ToolCard(
+            ToolCardX(
                 "🔍", "Analyse « Autres »",
                 when {
                     b == null -> "Découvre ce qui remplit vraiment ton stockage"
@@ -224,7 +262,7 @@ private fun HomeScreen(vm: MainViewModel, a: Actions) {
             ) { vm.open(Screen.OTHER) }
         }
         item {
-            ToolCard(
+            ToolCardX(
                 "🧹", "Cache des applications",
                 when {
                     !vm.hasUsage -> "Autorisation requise pour mesurer"
@@ -235,7 +273,7 @@ private fun HomeScreen(vm: MainViewModel, a: Actions) {
             ) { vm.open(Screen.CACHE) }
         }
         item {
-            ToolCard(
+            ToolCardX(
                 "💬", "WhatsApp",
                 when {
                     vm.waTree == null -> "Choisir le dossier WhatsApp"
@@ -246,7 +284,7 @@ private fun HomeScreen(vm: MainViewModel, a: Actions) {
             ) { vm.open(Screen.WA) }
         }
         item {
-            ToolCard(
+            ToolCardX(
                 "👯", "Doublons",
                 when {
                     !vm.hasMedia -> "Autorisation requise"
@@ -257,7 +295,7 @@ private fun HomeScreen(vm: MainViewModel, a: Actions) {
             ) { vm.open(Screen.DUPS) }
         }
         item {
-            ToolCard(
+            ToolCardX(
                 "📸", "Captures d'écran",
                 when {
                     !vm.hasMedia -> "Autorisation requise"
@@ -268,7 +306,7 @@ private fun HomeScreen(vm: MainViewModel, a: Actions) {
             ) { vm.open(Screen.SHOTS) }
         }
         item {
-            ToolCard(
+            ToolCardX(
                 "📦", "Gros fichiers",
                 when {
                     !vm.hasMedia -> "Autorisation requise"
@@ -279,12 +317,12 @@ private fun HomeScreen(vm: MainViewModel, a: Actions) {
             ) { vm.open(Screen.LARGE) }
         }
         item {
-            ToolCard(
+            ToolCardX(
                 "📱", "Applications inutilisées",
                 when {
                     !vm.hasUsage -> "Autorisation requise"
                     apps == null -> "Appuie pour analyser"
-                    else -> "${vm.unused.size} applis non ouvertes depuis 30 jours"
+                    else -> "${vm.unused.size} applis non ouvertes depuis ${vm.unusedDays} jours"
                 },
                 accent = Cyan
             ) { vm.open(Screen.UNUSED) }
@@ -321,8 +359,25 @@ private fun HomeScreen(vm: MainViewModel, a: Actions) {
 }
 
 @Composable
+private fun ToolCardX(
+    emoji: String,
+    title: String,
+    subtitle: String,
+    accent: Color = Violet,
+    badge: String? = null,
+    onClick: () -> Unit
+) {
+    val order = listOf(
+        "Analyse « Autres »", "Cache des applications", "WhatsApp", "Doublons",
+        "Captures d'écran", "Gros fichiers", "Applications inutilisées"
+    )
+    Reveal(order.indexOf(title) + 1) { ToolCard(emoji, title, subtitle, accent, badge, onClick) }
+}
+
+@Composable
 private fun Hero(vm: MainViewModel) {
     val f by animateFloatAsState(vm.storage.usedFraction, tween(900), label = "ring")
+    val pct by animateIntAsState((vm.storage.usedFraction * 100).roundToInt(), tween(900), label = "pct")
     val haloTransition = rememberInfiniteTransition(label = "storage-halo")
     val haloAlpha by haloTransition.animateFloat(
         initialValue = 0.12f,
@@ -344,7 +399,7 @@ private fun Hero(vm: MainViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            TextButton(onClick = { vm.screen = Screen.ABOUT }) { Text("À propos") }
+            TextButton(onClick = { vm.screen = Screen.SETTINGS }) { Text("⚙️ Réglages") }
         }
         Spacer(Modifier.height(16.dp))
         Box(Modifier.size(250.dp), contentAlignment = Alignment.Center) {
@@ -361,7 +416,7 @@ private fun Hero(vm: MainViewModel) {
             Ring(f, Modifier.size(230.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        "${(vm.storage.usedFraction * 100).roundToInt()} %",
+                        "$pct %",
                         style = MaterialTheme.typography.displayMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -623,7 +678,14 @@ private fun MediaListScreen(
     a: Actions
 ) {
     var sel by remember { mutableStateOf(setOf<Uri>()) }
-    val list = data.orEmpty()
+    var sort by remember { mutableIntStateOf(0) }
+    val base = data.orEmpty()
+    val list = when (sort) {
+        0 -> base.sortedByDescending { it.size }
+        1 -> base.sortedBy { it.modifiedSec }
+        2 -> base.sortedByDescending { it.modifiedSec }
+        else -> base.sortedBy { it.name.lowercase() }
+    }
     LaunchedEffect(data) {
         val keep = list.map { it.uri }.toSet()
         sel = sel.filter { it in keep }.toSet()
@@ -641,7 +703,7 @@ private fun MediaListScreen(
         when {
             !vm.hasMedia -> InfoPanel(
                 pad, "Autorisation requise",
-                "SiryxCleaner doit pouvoir lister tes photos, vidéos et audios. Rien ne quitte ton téléphone.",
+                "SiryxCleaner doit pouvoir lister tes photos, vidéos et audios. L'analyse reste sur ton téléphone.",
                 "Autoriser"
             ) { a.askMedia() }
             data == null -> Loading(pad)
@@ -650,9 +712,26 @@ private fun MediaListScreen(
                 item {
                     Column(Modifier.padding(16.dp)) {
                         Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf("Plus lourds", "Plus anciens", "Plus récents", "Nom A→Z").forEachIndexed { i, l ->
+                                FilterChip(selected = sort == i, onClick = { sort = i }, label = { Text(l) })
+                            }
+                        }
+                        Text(
+                            "${list.size} éléments · ${formatBytes(list.sumOf { it.size })} · ${sel.size} sélectionné(s)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
                         Row {
                             TextButton(onClick = { sel = list.map { it.uri }.toSet() }) { Text("Tout sélectionner") }
                             TextButton(onClick = { sel = emptySet() }) { Text("Aucun") }
+                            TextButton(onClick = {
+                                val all = list.map { it.uri }.toSet()
+                                sel = (all - sel) + (sel - all)
+                            }) { Text("Inverser") }
                         }
                     }
                 }
@@ -744,7 +823,7 @@ private fun UnusedScreen(vm: MainViewModel) {
             else -> LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp)) {
                 item {
                     Text(
-                        "Applis non ouvertes depuis plus de 30 jours, de la plus lourde à la plus légère. " +
+                        "Applis non ouvertes depuis plus de ${vm.unusedDays} jours, de la plus lourde à la plus légère. " +
                             "Une appli installée récemment peut y figurer : vérifie avant de désinstaller.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 8.dp)
@@ -760,118 +839,6 @@ private fun UnusedScreen(vm: MainViewModel) {
                             }) { Text("Désinstaller", color = MaterialTheme.colorScheme.error) }
                         }
                     ) {}
-                }
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------- WHATSAPP
-
-@Composable
-private fun WaScreen(vm: MainViewModel, a: Actions) {
-    var days by remember { mutableIntStateOf(30) }
-    var picked by remember { mutableStateOf(setOf<String>()) }
-    var confirm by remember { mutableStateOf<List<WaFile>?>(null) }
-    val cutoff = System.currentTimeMillis() - days * 86_400_000L
-    val cats = vm.wa
-
-    confirm?.let { files ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text("Supprimer définitivement ?") },
-            text = {
-                Text(
-                    "${files.size} fichiers (${formatBytes(files.sumOf { it.size })}) seront effacés du téléphone, " +
-                        "sans corbeille. Ceux que tu as envoyés (dossier Sent) sont conservés. " +
-                        "Si une photo n'est sauvegardée nulle part ailleurs, elle sera perdue."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.deleteWa(files)
-                    picked = emptySet()
-                    confirm = null
-                }) { Text("Supprimer", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Annuler") } }
-        )
-    }
-
-    DetailScaffold(
-        "WhatsApp", { vm.screen = Screen.HOME },
-        bottomBar = {
-            val files = cats.orEmpty()
-                .filter { it.name in picked }
-                .flatMap { c -> c.files.filter { it.modifiedMs < cutoff } }
-            if (files.isNotEmpty()) {
-                BottomAction("Supprimer ${files.size} fichiers · ${formatBytes(files.sumOf { it.size })}") {
-                    confirm = files
-                }
-            }
-        }
-    ) { pad ->
-        when {
-            vm.waTree == null -> InfoPanel(
-                pad, "Autoriser le dossier WhatsApp",
-                "Depuis Android 11, une appli ne peut lire les médias de WhatsApp que si tu lui donnes le dossier. " +
-                    "Dans l'écran qui s'ouvre : ouvre « Android », puis « media », puis appuie sur « Utiliser ce dossier ».",
-                "Choisir le dossier"
-            ) { a.pickWa() }
-            cats == null -> Loading(pad)
-            cats.isEmpty() -> InfoPanel(
-                pad, "Aucun média WhatsApp trouvé",
-                "Vérifie que tu as bien choisi le dossier « Android/media ».",
-                "Choisir à nouveau"
-            ) { a.pickWa() }
-            else -> LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            "Coche les catégories à nettoyer. Seuls les fichiers reçus plus anciens que la durée choisie sont supprimés.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(7, 30, 90).forEach { d ->
-                                FilterChip(
-                                    selected = days == d,
-                                    onClick = { days = d },
-                                    label = { Text("+ de $d jours") }
-                                )
-                            }
-                        }
-                    }
-                }
-                items(cats, key = { it.name }) { c ->
-                    val old = c.files.filter { it.modifiedMs < cutoff }
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            Modifier.clickable {
-                                picked = if (c.name in picked) picked - c.name else picked + c.name
-                            }.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(c.name, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    "${formatBytes(old.sumOf { it.size })} à supprimer (${old.size} fichiers) · total ${formatBytes(c.bytes)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Checkbox(
-                                checked = c.name in picked,
-                                onCheckedChange = {
-                                    picked = if (c.name in picked) picked - c.name else picked + c.name
-                                }
-                            )
-                        }
-                    }
                 }
             }
         }
