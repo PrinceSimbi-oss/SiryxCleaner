@@ -574,10 +574,13 @@ private fun CacheScreen(vm: MainViewModel) {
                                 vm.message = "Cache de SiryxCleaner vidé. Autorise la mesure par application ci-dessous pour vider aussi le cache des autres applis (nettoyage 1 clic)."
                             }
                             else -> {
-                                requestAndroidCacheCleanup(ctx) {
-                                    vm.message = "Ton téléphone n'a pas d'écran système de nettoyage global des caches. Active le nettoyage 1 clic (accessibilité) : SiryxCleaner videra alors le cache de chaque appli pour toi."
-                                    showA11y = true
-                                }
+                                // v3.6 : SURTOUT pas d'écran système global (inexistant sur la
+                                // plupart des téléphones : c'était le « rien ne se passe »).
+                                // On vide le cache de SiryxCleaner (effet immédiat visible)
+                                // et on ouvre TOUT DE SUITE le guide d'activation.
+                                vm.cleanOwnCache()
+                                vm.message = "Android n'a pas d'écran « vider tous les caches ». SiryxCleaner a vidé son propre cache. Pour les autres applis, suis le guide ci-dessous (une seule fois)."
+                                showA11y = true
                             }
                         }
                     },
@@ -634,10 +637,10 @@ private fun CacheScreen(vm: MainViewModel) {
                                                 vm.message = "Service pas prêt : désactive puis réactive SiryxCleaner dans Accessibilité, puis réessaie."
                                             }
                                             else -> {
-                                                requestAndroidCacheCleanup(ctx) {
-                                                    vm.message = "Ton téléphone n'a pas d'écran système de nettoyage global. Pour vider vraiment les caches des applis, active le nettoyage 1 clic (accessibilité) ci-dessous : SiryxCleaner ouvrira chaque appli et appuiera sur « Vider le cache »."
-                                                    showA11y = true
-                                                }
+                                                // v3.6 : guide immédiat, aucun écran système fantôme.
+                                                vm.cleanOwnCache()
+                                                vm.message = "Pour vider le cache de toutes les applis, active le nettoyage 1 clic : suis le guide (une seule fois, ~30 secondes)."
+                                                showA11y = true
                                             }
                                         }
                                     },
@@ -690,7 +693,7 @@ private fun CacheScreen(vm: MainViewModel) {
                     items(list, key = { it.pkg }) { app ->
                         AppRow(
                             app = app,
-                            sub = "Appuie pour ouvrir ses réglages",
+                            sub = "Appuie : réglages de l'appli → Stockage → « Vider le cache »",
                             right = { Text(formatBytes(app.cache), fontWeight = FontWeight.SemiBold) }
                         ) {
                             ctx.startActivity(

@@ -74,7 +74,7 @@ Le nettoyage reste sur le téléphone. L'app demande maintenant l'autorisation I
   l'image apparaît dans ta bulle.
 - Le modèle **Orphee** (synthèse vocale Groq) n'est pas utilisé pour la transcription :
   il lit du texte à voix haute, il ne transcrit pas l'audio. Whisper fait la transcription.
-- Historique complet des versions (1.x → 3.5) : voir la section « Historique des
+- Historique complet des versions (1.x → 3.6) : voir la section « Historique des
   versions » du README du dépôt GitHub.
 
 ## Version 3.3 — Barre de saisie refaite + bon modèle vision
@@ -115,6 +115,19 @@ Le nettoyage reste sur le téléphone. L'app demande maintenant l'autorisation I
   dialogue guidé d’activation (paramètre restreint, une seule fois) au lieu d’un écran vide.
 - Le bouton affiche « Activer le nettoyage du cache (1 clic) » tant que l’accessibilité
   n’est pas active, puis « Vider le cache des applications ».
+
+## Version 3.6 — Accessibilité débloquée et bouton cache qui agit immédiatement
+**Créé par Prince Simbi** · Portfolio : https://princesimbi.vercel.app
+
+- **Bouton cache** : chaque appui a un effet visible. Accessibilité active → nettoyage
+  appli par appli réel. Accessibilité inactive → cache de SiryxCleaner vidé sur-le-champ
+  et guide d'activation ouvert tout de suite (plus aucun écran système inexistant attendu).
+- **« Paramètre restreint »** : le dialogue réécrit explique que le réglage se trouve
+  dans le menu **⋮** de la page **Infos de SiryxCleaner** → « Autoriser les paramètres
+  restreints » (une seule fois, à la main — ce n'est pas dans « Autorisations »),
+  puis l'activation dans Accessibilité → SiryxCleaner. Deux boutons numérotés ouvrent
+  directement ces écrans.
+- **Sans accessibilité** : touche une appli dans la liste → Stockage → « Vider le cache ».
 
 ## Versions 1.x — Premières bases
 - Création de SiryxCleaner (Android 13+) : analyse du stockage, gros fichiers,

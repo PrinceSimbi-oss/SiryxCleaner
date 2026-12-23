@@ -394,40 +394,44 @@ fun BottomAction(label: String, onClick: () -> Unit) {
 @Composable
 fun A11yHelpDialog(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
+    fun ouvrir(intent: Intent) {
+        // On ferme d'abord le dialogue, puis on ouvre l'écran : certains téléphones
+        // bloquent l'ouverture d'un réglage depuis un dialogue encore ouvert.
+        onDismiss()
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            try { ctx.startActivity(intent) } catch (e: Exception) {
+                android.widget.Toast.makeText(ctx, "Ouvre Paramètres toi-même : Applications → SiryxCleaner.", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }, 350)
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Activer le nettoyage 1 clic") },
+        title = { Text("Débloquer l'accessibilité (30 secondes)") },
         text = {
             Text(
-                "Android bloque par défaut l'accessibilité pour les applis installées hors Play Store " +
-                    "(« paramètre restreint — pour votre sécurité, ce paramètre est actuellement indisponible »). " +
-                    "C'est une protection Android : elle se lève UNE seule fois, par toi-même, comme ceci :\n\n" +
-                    "1. Appuie sur « Accessibilité » ci-dessous, ouvre « Applications installées » " +
-                    "(ou « Services téléchargés »), choisis SiryxCleaner et essaie de l'activer : " +
-                    "le message de réglage restreint apparaît.\n\n" +
-                    "2. Quitte les réglages, ouvre Paramètres → Applications → SiryxCleaner → Infos de l'application.\n\n" +
-                    "3. Appuie sur ⋮ (les trois points) en haut à droite, puis sur " +
-                    "« Autoriser les paramètres restreints » et confirme.\n\n" +
-                    "4. Reviens dans Accessibilité et active SiryxCleaner : le blocage a disparu pour de bon.\n\n" +
-                    "Astuce : sur certains téléphones (Samsung, Xiaomi…), la première étape se fait plutôt via " +
-                    "« Applications installées » — le bouton « Infos SiryxCleaner » ci-dessous t'y emmène directement."
+                "Pourquoi Android refuse ?\n" +
+                "Ton téléphone dit « paramètre restreint » parce que SiryxCleaner a été installé avec un fichier APK (hors Play Store). " +
+                "C'est une protection Android contre les applis piégées : elle se lève UNE seule fois, à la main, et seulement par toi. " +
+                "Ce n'est PAS dans « Autorisations » de l'appli (là, tout est accepté, c'est normal).\n\n" +
+                "Étape 1 — Lève le blocage :\n" +
+                "Appuie sur « 1. Infos de SiryxCleaner » ci-dessous. Sur la page Infos, appuie sur ⋮ (les trois points en haut à droite), puis sur « Autoriser les paramètres restreints » et confirme.\n\n" +
+                "Étape 2 — Active le service :\n" +
+                "Appuie sur « 2. Accessibilité », ouvre « Applications installées », choisis SiryxCleaner et active l'interrupteur. Le blocage a disparu pour de bon.\n\n" +
+                "Ensuite, reviens ici : le bouton « Vider le cache des applications » nettoiera tout seul, appli par appli.\n" +
+                "Sans accessibilité, tu peux aussi vider chaque appli à la main : appuie sur une appli dans la liste ci-dessous → Stockage → « Vider le cache »."
             )
         },
         confirmButton = {
-            Row {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = {
-                    ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                }) { Text("Accessibilité") }
+                    ouvrir(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
+                }) { Text("1. Infos de SiryxCleaner (⋮ → Autoriser les paramètres restreints)") }
                 TextButton(onClick = {
-                    ctx.startActivity(
-                        Intent(
-                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.parse("package:${ctx.packageName}")
-                        )
-                    )
-                }) { Text("Infos SiryxCleaner") }
+                    ouvrir(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }) { Text("2. Accessibilité") }
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Fermer") } }
     )
 }
+

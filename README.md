@@ -1,6 +1,6 @@
 # SiryxCleaner — nettoyeur Android 13+
 
-**Créé par Prince Simbi** · © 2027 Prince Simbi · Version **3.5** (code 10)
+**Créé par Prince Simbi** · © 2027 Prince Simbi · Version **3.6** (code 11)
 Portfolio : https://princesimbi.vercel.app
 
 Application de nettoyage Android (Android 13 et supérieur) : analyse du stockage,
@@ -10,10 +10,10 @@ applis inutilisées, fichiers temporaires et résidus, avec un **agent IA** int�
 toute suppression ou déplacement demande ton accord. L'agent accepte désormais
 aussi les **vocaux** (transcrits par Whisper) et les **images** (analyse vision).
 
-## Télécharger l'APK (version 3.5)
+## Télécharger l'APK (version 3.6)
 
-- **Release GitHub v3.5** : https://github.com/PrinceSimbi-oss/SiryxCleaner/releases/tag/v3.5
-  (fichier `SiryxCleaner-v3.5.apk` — installe-le directement sur ton téléphone)
+- **Release GitHub v3.6** : https://github.com/PrinceSimbi-oss/SiryxCleaner/releases/tag/v3.6
+  (fichier `SiryxCleaner-v3_6.apk` — installe-le directement sur ton téléphone)
 - Ou via **Actions → Build SiryxCleaner APK → Artifacts → SiryxCleaner-APK**
   (artefact valable 30 jours).
 
@@ -44,7 +44,27 @@ les images jointes sont envoyées au modèle vision uniquement à l'envoi.
 > Ce journal est maintenu à chaque nouvelle version : chaque entrée décrit
 > ce qui a été ajouté ou corrigé dans la version concernée.
 
-### Version 3.5 — Le bouton cache ne fait plus jamais « rien » *(actuelle)*
+### Version 3.6 — Accessibilité débloquée et bouton cache qui agit immédiatement *(actuelle)*
+
+- **Bouton cache réparé définitivement** : l'ancien bouton attendait un écran système
+  « vider tous les caches » qui n'existe pas sur la plupart des téléphones, d'où le
+  « rien ne se passe » au clic. Désormais, chaque appui a un effet visible immédiat :
+  - accessibilité active : **nettoyage appli par appli réel** (réglages de chaque appli
+    → « Stockage » → « Vider le cache », confirmation des dialogues système incluse) ;
+  - accessibilité inactive : le cache de SiryxCleaner est vidé sur-le-champ **et** le
+    guide d'activation s'ouvre tout de suite, sans attendre un écran fantôme.
+- **Dialogue « paramètre restreint » réécrit** : il explique pourquoi Android bloque
+  (APK installé hors Play Store), précise que le réglage se trouve dans le menu **⋮**
+  de la page **Infos de l'application** (et non dans « Autorisations », où tout est déjà
+  accepté), et propose deux boutons numérotés qui ferment le dialogue avant d'ouvrir
+  l'écran système : « 1. Infos de SiryxCleaner » puis « 2. Accessibilité ».
+- **Mode manuel sans accessibilité** : chaque appli de la liste ouvre directement ses
+  réglages ; le sous-texte indique le chemin exact (Stockage → « Vider le cache »).
+- Aucune appli normale ne peut contourner la protection Android : l'autorisation des
+  paramètres restreints se fait une seule fois, à la main, par l'utilisateur. Après
+  cette étape, le nettoyage 1 clic fonctionne sans autre blocage.
+
+### Version 3.5 — Le bouton cache ne fait plus jamais « rien »
 
 - **Bouton « Demander à Android de libérer les caches » réparé** : avant, sur la plupart
   des téléphones, il lançait un écran système qui **n’existe pas** (Android ne fournit
