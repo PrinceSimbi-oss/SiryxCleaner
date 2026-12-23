@@ -113,6 +113,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.simbi.siryxcleaner.BuildConfig
 import com.simbi.siryxcleaner.MainViewModel
 import com.simbi.siryxcleaner.Screen
 import com.simbi.siryxcleaner.data.AgentSettings
@@ -268,6 +269,14 @@ fun AgentScreen(vm: MainViewModel) {
                     IconButton(onClick = { vm.agentSettingsBack = Screen.AGENT; vm.screen = Screen.AGENT_SETTINGS }) {
                         Icon(Icons.Rounded.Settings, contentDescription = "Réglages de l'agent")
                     }
+                    Text(
+                        "${vm.promptsUsedToday}/${MainViewModel.DAILY_PROMPT_LIMIT}",
+                        modifier = Modifier.padding(horizontal = 6.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                        color = if (vm.promptsUsedToday >= MainViewModel.DAILY_PROMPT_LIMIT)
+                            MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
@@ -648,6 +657,8 @@ fun AgentSettingsScreen(vm: MainViewModel) {
     var audioModel by remember { mutableStateOf(vm.agentCfg.audioModel) }
     var visionModel by remember { mutableStateOf(vm.agentCfg.visionModel) }
     val hasKey = vm.agentCfg.apiKey.isNotBlank()
+    val usesBundledKey = BuildConfig.BUNDLED_GROQ_API_KEY.isNotBlank() &&
+        vm.agentCfg.apiKey == BuildConfig.BUNDLED_GROQ_API_KEY
 
     DetailScaffold("Agent IA", { vm.screen = vm.agentSettingsBack }) { pad ->
         LazyColumn(
@@ -657,22 +668,26 @@ fun AgentSettingsScreen(vm: MainViewModel) {
         ) {
             item {
                 Text(
-                    if (hasKey) "Ta clé API est enregistrée ✅" else "Colle ta clé API",
+                    when {
+                        usesBundledKey -> "Agent IA préconfiguré ✅"
+                        hasKey -> "Ta clé API est enregistrée ✅"
+                        else -> "Colle ta clé API"
+                    },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
             }
             item {
                 Text(
-                    "C'est tout ce que tu as à faire. SiryxCleaner reconnaît ton fournisseur (Grok ou Groq), " +
-                        "choisit le bon modèle et vérifie que la clé marche.",
+                    if (usesBundledKey) "L'agent Groq est prêt, sans configuration. Tu peux saisir ta propre clé ci-dessous pour remplacer celle de cette version."
+                    else "SiryxCleaner reconnaît ton fournisseur (Grok ou Groq), choisit le bon modèle et vérifie que la clé marche.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             item {
                 OutlinedTextField(
                     value = key, onValueChange = { key = it },
-                    label = { Text(if (hasKey) "Nouvelle clé (facultatif)" else "Clé API") },
+                    label = { Text(if (hasKey) "Clé personnelle (facultatif)" else "Clé API") },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
@@ -695,7 +710,7 @@ fun AgentSettingsScreen(vm: MainViewModel) {
                 }
                 item {
                     TextButton(onClick = { vm.clearApiKey() }) {
-                        Text("Effacer ma clé", color = MaterialTheme.colorScheme.error)
+                        Text("Effacer la clé enregistrée", color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -764,8 +779,8 @@ fun AgentSettingsScreen(vm: MainViewModel) {
             }
             item {
                 Text(
-                    "🔒 L'agent envoie à ton fournisseur tes messages et les noms, chemins et tailles de fichiers dont il a besoin. " +
-                        "Ta clé reste sur ce téléphone.",
+                    if (usesBundledKey) "ℹ️ Les prompts sont envoyés à Groq. La clé préconfigurée est incluse dans l'APK et peut être extraite; le quota de 20 par jour est local à cette installation."
+                    else "🔒 L'agent envoie à ton fournisseur tes messages et les noms, chemins et tailles de fichiers dont il a besoin. Ta clé personnelle reste sur ce téléphone.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -20,7 +20,7 @@
 - Interface refaite : thème sombre violet/cyan, anneau en dégradé, cartes modernes, icône adaptative.
 
 ## Autorisations
-Photos/vidéos/audios, accès à l'utilisation (statistiques par appli), notifications, et **accès à tous les fichiers** (pour l'analyse « Autres »). L'accessibilité n'est requise que pour l'automatisation facultative, jamais pour l'analyse ou la demande système de nettoyage. Aucune permission Internet : rien ne quitte le téléphone.
+Photos/vidéos/audios, accès à l'utilisation (statistiques par appli), notifications, et **accès à tous les fichiers** (pour l'analyse « Autres »). L'accessibilité n'est requise que pour l'automatisation facultative, jamais pour l'analyse ou la demande système de nettoyage. Internet est utilisé par l'Agent IA pour communiquer avec Groq; le nettoyage et l'analyse du stockage restent sur le téléphone.
 
 ## Limites d'Android (valables pour toutes les applis de nettoyage)
 - Une part de « Autres / Système » appartient à Android (système, mises à jour, données protégées de `Android/data`) : aucune appli ne peut la supprimer. SiryxCleaner supprime tout ce qui est réellement accessible.
@@ -45,7 +45,7 @@ Photos/vidéos/audios, accès à l'utilisation (statistiques par appli), notific
 - **Animations** : transitions entre écrans, cartes en cascade, effet d'appui, pourcentage animé, chat animé.
 
 ### Confidentialité
-Le nettoyage reste sur le téléphone. L'app demande maintenant l'autorisation Internet uniquement pour l'agent IA : il envoie tes messages et les noms, chemins et tailles de fichiers nécessaires à l'API que tu as choisie. Ta clé reste sur le téléphone.
+Le nettoyage reste sur le téléphone. L'agent IA envoie tes prompts et les noms, chemins et tailles de fichiers nécessaires à Groq. Dans la version 3.8, une clé est intégrée à l'APK : elle peut être extraite par analyse du fichier et ne constitue pas un secret. Une clé personnelle saisie dans l'app reste dans les préférences locales de l'appareil.
 
 ## Version 3.1 — correctifs demandés (2027)
 **Créé par Prince Simbi** · Portfolio : https://princesimbi.vercel.app
@@ -74,7 +74,7 @@ Le nettoyage reste sur le téléphone. L'app demande maintenant l'autorisation I
   l'image apparaît dans ta bulle.
 - Le modèle **Orphee** (synthèse vocale Groq) n'est pas utilisé pour la transcription :
   il lit du texte à voix haute, il ne transcrit pas l'audio. Whisper fait la transcription.
-- Historique complet des versions (1.x → 3.7) : voir la section « Historique des
+- Historique complet des versions (1.x → 3.8) : voir la section « Historique des
   versions » du README du dépôt GitHub.
 
 ## Version 3.3 — Barre de saisie refaite + bon modèle vision
@@ -147,6 +147,21 @@ Le nettoyage reste sur le téléphone. L'app demande maintenant l'autorisation I
   avec des actions réelles vers les caches, les doublons et les anciens médias. Les
   fichiers personnels ne sont pas supprimés automatiquement : tu les sélectionnes et
   confirmes dans leurs écrans dédiés. Le total reste une estimation.
+
+## Version 3.8 — Agent préconfiguré et quota quotidien
+**Créé par Prince Simbi** · Portfolio : https://princesimbi.vercel.app
+
+- **Agent Groq préconfiguré** : l'APK officiel inclut la clé injectée au moment du
+  build depuis un fichier local ignoré par Git. La valeur n'est pas enregistrée dans
+  le code source, les commits ou la documentation. Une clé personnelle peut la remplacer.
+- **Quota de 20 prompts par jour** : le compteur est local à l'installation, utilise la
+  date locale et se remet à zéro au changement de jour. Un prompt est compté une fois;
+  les appels d'outils et étapes internes ne sont pas comptés séparément. À 20, l'envoi
+  est bloqué jusqu'au lendemain.
+- **Compteur discret** `utilisés/20` en haut à droite de l'écran Agent IA.
+- **À savoir** : la clé intégrée à un APK peut être récupérée et utilisée en dehors de
+  l'app. Le quota local est une limite d'usage pratique, pas une protection contre le
+  contournement (effacer les données ou réinstaller peut le remettre à zéro).
 
 ## Versions 1.x — Premières bases
 - Création de SiryxCleaner (Android 13+) : analyse du stockage, gros fichiers,

@@ -1,6 +1,6 @@
 # SiryxCleaner — nettoyeur Android 13+
 
-**Créé par Prince Simbi** · © 2027 Prince Simbi · Version **3.7** (code 12)
+**Créé par Prince Simbi** · © 2027 Prince Simbi · Version **3.8** (code 13)
 Portfolio : https://princesimbi.vercel.app
 
 Application de nettoyage Android (Android 13 et supérieur) : analyse du stockage,
@@ -10,10 +10,10 @@ applis inutilisées, fichiers temporaires et résidus, avec un **agent IA** int�
 toute suppression ou déplacement demande ton accord. L'agent accepte désormais
 aussi les **vocaux** (transcrits par Whisper) et les **images** (analyse vision).
 
-## Télécharger l'APK (version 3.7)
+## Télécharger l'APK (version 3.8)
 
-- **Release GitHub v3.7** : https://github.com/PrinceSimbi-oss/SiryxCleaner/releases/tag/v3.7
-  (fichier `SiryxCleaner-v3_7.apk` — installe-le directement sur ton téléphone)
+- **Release GitHub v3.8** : https://github.com/PrinceSimbi-oss/SiryxCleaner/releases/tag/v3.8
+  (fichier `SiryxCleaner-v3_8.apk` — installe-le directement sur ton téléphone)
 - Ou via **Actions → Build SiryxCleaner APK → Artifacts → SiryxCleaner-APK**
   (artefact valable 30 jours).
 
@@ -24,18 +24,24 @@ aussi les **vocaux** (transcrits par Whisper) et les **images** (analyse vision)
 # APK généré : app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Prérequis : JDK 17, Android SDK 35. Le workflow GitHub Actions
-(`.github/workflows/build.yml`) compile et publie l'APK à chaque push sur `main`.
+Prérequis : JDK 17, Android SDK 35. Pour un build local avec une clé de service,
+définis `SIRYX_GROQ_API_KEY` dans `local.properties` (ce fichier est ignoré par Git).
+Ne mets jamais de clé dans le code ou un commit. Le workflow GitHub Actions
+(`.github/workflows/build.yml`) compile l'APK sans clé intégrée, sauf configuration
+explicite d'un secret de build dans le dépôt.
 
 ## Documentation
 
 Voir [LISEZMOI.md](LISEZMOI.md) : installation, autorisations, limites d'Android
 et confidentialité.
 
-Le nettoyage reste sur le téléphone. La permission Internet sert uniquement
-à l'agent IA (API que tu configures, clé conservée sur l'appareil). Les vocaux
-sont transcrits par le modèle audio configuré puis supprimés de l'appareil ;
-les images jointes sont envoyées au modèle vision uniquement à l'envoi.
+Le nettoyage reste sur le téléphone. La permission Internet sert à l'agent IA
+et envoie les prompts à Groq. La version publiée préconfigure une clé dans l'APK :
+elle est extractible par analyse du fichier et ne doit pas être considérée comme
+un secret. La limite de 20 prompts/jour est stockée localement, par installation,
+et n'est pas un contrôle antifraude (effacer les données ou réinstaller peut la
+réinitialiser). Les vocaux sont transcrits par le modèle audio configuré puis
+supprimés de l'appareil ; les images jointes sont envoyées au modèle vision à l'envoi.
 
 ---
 
@@ -44,7 +50,21 @@ les images jointes sont envoyées au modèle vision uniquement à l'envoi.
 > Ce journal est maintenu à chaque nouvelle version : chaque entrée décrit
 > ce qui a été ajouté ou corrigé dans la version concernée.
 
-### Version 3.7 — Appels d'outils fiables, notifications, horaires et récupération depuis l'accueil *(actuelle)*
+### Version 3.8 — Agent préconfiguré et quota quotidien *(actuelle)*
+
+- **Agent Groq prêt à l'emploi** : la clé est injectée au build depuis `local.properties`,
+  fichier local ignoré par Git; sa valeur n'est pas dans les sources, commits ni la
+  documentation. Une clé personnelle peut toujours remplacer la configuration.
+- **Limite locale de 20 prompts par jour** : un prompt accepté compte une fois, y compris
+  avec une image; les appels d'outils et étapes internes ne consomment pas d'unités.
+  Le compteur est stocké sur l'appareil, repart à zéro au changement de date locale et
+  bloque l'envoi dès 20.
+- **Compteur discret** `utilisés/20` dans le coin supérieur droit de l'écran Agent IA.
+- **Limite de sécurité** : une clé distribuée dans un APK peut être extraite et utilisée
+  hors de l'application. Le quota local n'est pas imposable à distance; protéger la clé
+  contre un usage externe nécessiterait un service backend ou des clés individuelles.
+
+### Version 3.7 — Appels d'outils fiables, notifications, horaires et récupération depuis l'accueil
 
 - **Erreur API 400 sur les actions fichier corrigée** : une erreur d'API ne marque plus
   durablement le modèle comme incapable d'utiliser des outils et ne relance plus en

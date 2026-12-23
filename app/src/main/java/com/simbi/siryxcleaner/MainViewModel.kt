@@ -39,9 +39,12 @@ import com.simbi.siryxcleaner.work.ReminderScheduler
 import com.simbi.siryxcleaner.work.AgentReplyNotifier
 import java.io.File
 import java.text.Normalizer
+import java.text.SimpleDateFormat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,6 +54,12 @@ import kotlinx.coroutines.withContext
 enum class Screen { HOME, OTHER, CACHE, LARGE, SHOTS, DUPS, WA, UNUSED, ABOUT, AGENT, AGENT_SETTINGS, SETTINGS, RECLAIM }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
+    companion object {
+        const val DAILY_PROMPT_LIMIT = 20
+        private const val PROMPT_DATE_PREF = "agent_prompt_date"
+        private const val PROMPT_COUNT_PREF = "agent_prompt_count"
+    }
+
     private val ctx: Context get() = getApplication<Application>()
     private val prefs = app.getSharedPreferences("siryxcleaner", Context.MODE_PRIVATE)
 
@@ -98,14 +107,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // Agent IA
     var agentCfg by mutableStateOf(
         AgentSettings(
-            apiKey = prefs.getString("ag_key", "") ?: "",
-            baseUrl = prefs.getString("ag_url", "https://api.x.ai/v1") ?: "https://api.x.ai/v1",
-            model = prefs.getString("ag_model", "grok-3-mini") ?: "grok-3-mini",
+            apiKey = prefs.getString("ag_key", BuildConfig.BUNDLED_GROQ_API_KEY) ?: BuildConfig.BUNDLED_GROQ_API_KEY,
+            baseUrl = prefs.getString(
+                "ag_url",
+                if (BuildConfig.BUNDLED_GROQ_API_KEY.isNotBlank()) "https://api.groq.com/openai/v1" else "https://api.x.ai/v1"
+            ) ?: if (BuildConfig.BUNDLED_GROQ_API_KEY.isNotBlank()) "https://api.groq.com/openai/v1" else "https://api.x.ai/v1",
+            model = prefs.getString(
+                "ag_model",
+                if (BuildConfig.BUNDLED_GROQ_API_KEY.isNotBlank()) "openai/gpt-oss-120b" else "grok-3-mini"
+            ) ?: if (BuildConfig.BUNDLED_GROQ_API_KEY.isNotBlank()) "openai/gpt-oss-120b" else "grok-3-mini",
             allowRead = prefs.getBoolean("ag_read", false),
             audioModel = prefs.getString("ag_audio_model", "") ?: "",
             visionModel = prefs.getString("ag_vision_model", "") ?: ""
         )
     )
+    var promptsUsedToday by mutableIntStateOf(0)
+        private set
+    val promptsRemaining: Int get() = (DAILY_PROMPT_LIMIT - promptsUsedToday).coerceAtLeast(0)
     val chat = mutableStateListOf<ChatMsg>()
     var agentBusy by mutableStateOf(false)
     var agentChecking by mutableStateOf(false)
@@ -131,7 +149,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
 
     init {
+        refreshPromptQuota()
         refreshState()
+    }
+
+    private fun currentPromptDay(): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
+
+    private fun refreshPromptQuota(today: String = currentPromptDay()) {
+        val savedDay = prefs.getString(PROMPT_DATE_PREF, null)
+        if (savedDay != today) {
+            promptsUsedToday = 0
+            prefs.edit()
+                .putString(PROMPT_DATE_PREF, today)
+                .putInt(PROMPT_COUNT_PREF, 0)
+                .apply()
+        } else {
+            promptsUsedToday = prefs.getInt(PROMPT_COUNT_PREF, 0).coerceIn(0, DAILY_PROMPT_LIMIT)
+        }
+    }
+
+    /** Consume une unité une seule fois par prompt utilisateur, jamais pour les tool calls internes. */
+    private fun consumeDailyPrompt(): Boolean {
+        val today = currentPromptDay()
+        refreshPromptQuota(today)
+        if (promptsUsedToday >= DAILY_PROMPT_LIMIT) return false
+        val nextCount = promptsUsedToday + 1
+        promptsUsedToday = nextCount
+        prefs.edit()
+            .putString(PROMPT_DATE_PREF, today)
+            .putInt(PROMPT_COUNT_PREF, nextCount)
+            .apply()
+        return true
     }
 
     fun refreshState() {
@@ -156,6 +205,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onResumed() {
+        refreshPromptQuota()
         refreshState()
         if (hasUsage && (screen == Screen.CACHE || screen == Screen.UNUSED)) {
             viewModelScope.launch { doApps() }
@@ -642,6 +692,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val cfg = agentCfg
         if (cfg.apiKey.isBlank()) {
             chat += ChatMsg(ChatRole.ERROR, "Ajoute d'abord ta clé API dans les réglages de l'agent (⚙️).")
+            return
+        }
+        if (!consumeDailyPrompt()) {
+            chat += ChatMsg(
+                ChatRole.ERROR,
+                "Limite quotidienne atteinte : tu as utilisé tes 20 prompts aujourd'hui. Le compteur sera remis à zéro demain."
+            )
             return
         }
         pendingImage = null

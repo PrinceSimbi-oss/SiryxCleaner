@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.simbi.siryxcleaner.BuildConfig
 import com.simbi.siryxcleaner.MainViewModel
 import com.simbi.siryxcleaner.Screen
 import com.simbi.siryxcleaner.data.JunkItem
@@ -426,7 +427,7 @@ fun AboutScreen(vm: MainViewModel) {
                     fontWeight = FontWeight.ExtraBold
                 )
             }
-            item { Text("Version 3.7", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text("Version ${BuildConfig.VERSION_NAME}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             item {
                 GlassCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {

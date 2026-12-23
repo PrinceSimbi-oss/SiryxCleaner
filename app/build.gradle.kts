@@ -1,8 +1,18 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// La clé est lue depuis local.properties (fichier ignoré par Git) et injectée
+// seulement dans l'APK demandé, jamais dans les sources versionnées.
+val injectedGroqKey = Properties().apply {
+    val privateProps = rootProject.file("local.properties")
+    if (privateProps.isFile) privateProps.inputStream().use { load(it) }
+}.getProperty("SIRYX_GROQ_API_KEY", "").trim()
+val escapedGroqKey = injectedGroqKey.replace("\\", "\\\\").replace("\"", "\\\"")
 
 // SiryxCleaner — © Prince Simbi
 android {
@@ -13,8 +23,9 @@ android {
         applicationId = "com.simbi.siryxcleaner"
         minSdk = 33          // Android 13 minimum
         targetSdk = 35
-        versionCode = 12
-        versionName = "3.7"
+        versionCode = 13
+        versionName = "3.8"
+        buildConfigField("String", "BUNDLED_GROQ_API_KEY", "\"$escapedGroqKey\"")
     }
 
     buildTypes {
@@ -32,6 +43,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
