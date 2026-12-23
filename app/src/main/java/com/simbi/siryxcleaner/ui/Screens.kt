@@ -561,11 +561,24 @@ private fun CacheScreen(vm: MainViewModel) {
                 Spacer(Modifier.height(16.dp))
                 Button(
                     onClick = {
-                        // v3.4 : sans mesure par appli, on ne peut pas cibler les caches un par un.
-                        // On tente l'écran système global ; s'il n'existe pas, on guide vers
-                        // l'activation de l'accessibilité (nettoyage 1 clic) au lieu de ne rien faire.
-                        requestAndroidCacheCleanup(ctx) {
-                            vm.message = "Ton téléphone n'a pas d'écran système de nettoyage global. Autorise la mesure par application ci-dessous, puis utilise « Vider le cache des applications » (nettoyage 1 clic) : SiryxCleaner videra le cache appli par appli."
+                        // v3.5 : ce bouton doit TOUJOURS avoir un effet visible.
+                        // - Accessibilité active mais pas de mesure par appli : on nettoie quand même
+                        //   le cache de SiryxCleaner lui-même (visible immédiatement) et on guide
+                        //   vers l'autorisation de mesure pour débloquer le nettoyage par appli.
+                        // - Accessibilité inactive : on tente l'écran système global ; s'il n'existe
+                        //   pas (cas de la plupart des téléphones), on ouvre le dialogue guidé
+                        //   d'activation au lieu d'un écran vide qui ne faisait « rien ».
+                        when {
+                            vm.hasA11y -> {
+                                vm.cleanOwnCache()
+                                vm.message = "Cache de SiryxCleaner vidé. Autorise la mesure par application ci-dessous pour vider aussi le cache des autres applis (nettoyage 1 clic)."
+                            }
+                            else -> {
+                                requestAndroidCacheCleanup(ctx) {
+                                    vm.message = "Ton téléphone n'a pas d'écran système de nettoyage global des caches. Active le nettoyage 1 clic (accessibilité) : SiryxCleaner videra alors le cache de chaque appli pour toi."
+                                    showA11y = true
+                                }
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(52.dp)
@@ -630,9 +643,12 @@ private fun CacheScreen(vm: MainViewModel) {
                                     },
                                     enabled = AutoCleaner.phase == AutoCleaner.Phase.IDLE,
                                     modifier = Modifier.fillMaxWidth().height(52.dp)
-                                ) { Text(if (vm.hasA11y) "Vider le cache des applications" else "Demander à Android de libérer les caches") }
+                                ) { Text(if (vm.hasA11y) "Vider le cache des applications" else "Activer le nettoyage du cache (1 clic)") }
                                 Text(
-                                    "Android décide ce qui peut être supprimé et peut demander ta confirmation. Aucun effacement ciblé d'une autre appli n'est possible sans intervention système.",
+                                    if (vm.hasA11y)
+                                        "Le nettoyage ouvre les réglages de chaque appli et appuie sur « Vider le cache » (jamais « Vider les données »). Tu peux arrêter à tout moment."
+                                    else
+                                        "Important : Android n'a aucun écran « vider tous les caches » pour une appli normale — c'est pour ça que l'ancien bouton ne faisait rien. Pour nettoyer vraiment, active le nettoyage 1 clic (accessibilité) ci-dessous : SiryxCleaner le fera appli par appli.",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.outline
                                 )
