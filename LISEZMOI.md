@@ -74,7 +74,7 @@ Le nettoyage reste sur le téléphone. L'app demande maintenant l'autorisation I
   l'image apparaît dans ta bulle.
 - Le modèle **Orphee** (synthèse vocale Groq) n'est pas utilisé pour la transcription :
   il lit du texte à voix haute, il ne transcrit pas l'audio. Whisper fait la transcription.
-- Historique complet des versions (1.x → 3.3) : voir la section « Historique des
+- Historique complet des versions (1.x → 3.4) : voir la section « Historique des
   versions » du README du dépôt GitHub.
 
 ## Version 3.3 — Barre de saisie refaite + bon modèle vision
@@ -89,6 +89,22 @@ Le nettoyage reste sur le téléphone. L'app demande maintenant l'autorisation I
   `gpt-oss-120b` qui refusait les images (erreur 400). Repli automatique prévu.
   Sur xAI, le modèle Grok principal est utilisé. Le modèle vision reste réglable
   dans Réglages → Agent IA → options avancées.
+
+## Version 3.4 — Cases réparées + cache vraiment nettoyé
+**Créé par Prince Simbi** · Portfolio : https://princesimbi.vercel.app
+
+- **Cases à cocher** : corrigées dans « Médias des applis » (WhatsApp…), gros fichiers,
+  doublons, « Autres » et résultats de l’agent. Avant, un appui basculait la ligne ET
+  la case : la sélection s’annulait. Maintenant la ligne cochée est surlignée.
+- **Options visibles** : Tout / Aucun / Inverser + compteur + bouton Supprimer sont
+  affichés en bas de ces écrans en permanence.
+- **Cache des applications** : quand l’accessibilité est active, le bouton principal
+  lance le nettoyage appli par appli (réglages de chaque appli → « Vider le cache »,
+  confirmation des dialogues système incluse). Sans accessibilité, il tente l’écran
+  système global puis guide vers l’activation du nettoyage 1 clic.
+- **Accessibilité « paramètre restreint »** : suis le dialogue guidé (Infos de
+  SiryxCleaner → ⋮ → « Autoriser les paramètres restreints », une seule fois), puis
+  active SiryxCleaner dans Accessibilité.
 
 ## Versions 1.x — Premières bases
 - Création de SiryxCleaner (Android 13+) : analyse du stockage, gros fichiers,

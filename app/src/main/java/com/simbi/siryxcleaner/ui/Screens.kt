@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -51,6 +52,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -559,8 +561,11 @@ private fun CacheScreen(vm: MainViewModel) {
                 Spacer(Modifier.height(16.dp))
                 Button(
                     onClick = {
+                        // v3.4 : sans mesure par appli, on ne peut pas cibler les caches un par un.
+                        // On tente l'écran système global ; s'il n'existe pas, on guide vers
+                        // l'activation de l'accessibilité (nettoyage 1 clic) au lieu de ne rien faire.
                         requestAndroidCacheCleanup(ctx) {
-                            vm.message = "Ton téléphone n'a pas d'écran système de nettoyage global : je t'ai ouvert les infos de SiryxCleaner. Pour les autres applis, ouvre leurs réglages ci-dessous et appuie sur « Vider le cache », ou utilise le nettoyage 1 clic (accessibilité)."
+                            vm.message = "Ton téléphone n'a pas d'écran système de nettoyage global. Autorise la mesure par application ci-dessous, puis utilise « Vider le cache des applications » (nettoyage 1 clic) : SiryxCleaner videra le cache appli par appli."
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(52.dp)
@@ -599,14 +604,33 @@ private fun CacheScreen(vm: MainViewModel) {
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                // v3.4 : ce bouton doit VRAIMENT nettoyer.
+                                // - Accessibilité active → parcours appli par appli (AutoCleaner) qui
+                                //   appuie sur « Vider le cache » dans les réglages de chaque appli.
+                                // - Sinon → écran système global s'il existe, sinon parcours guidé
+                                //   (activation accessibilité) au lieu d'un écran vide.
                                 Button(
                                     onClick = {
-                                        requestAndroidCacheCleanup(ctx) {
-                                            vm.message = "Nettoyage global indisponible sur ce téléphone : ouvre une appli ci-dessous (bouton « Vider le cache »), ou active le nettoyage 1 clic avec l'accessibilité."
+                                        when {
+                                            vm.hasA11y && AutoCleaner.service != null && candidates.isNotEmpty() -> {
+                                                if (!AutoCleaner.start(candidates)) {
+                                                    vm.message = "Nettoyage déjà en cours."
+                                                }
+                                            }
+                                            vm.hasA11y -> {
+                                                vm.message = "Service pas prêt : désactive puis réactive SiryxCleaner dans Accessibilité, puis réessaie."
+                                            }
+                                            else -> {
+                                                requestAndroidCacheCleanup(ctx) {
+                                                    vm.message = "Ton téléphone n'a pas d'écran système de nettoyage global. Pour vider vraiment les caches des applis, active le nettoyage 1 clic (accessibilité) ci-dessous : SiryxCleaner ouvrira chaque appli et appuiera sur « Vider le cache »."
+                                                    showA11y = true
+                                                }
+                                            }
                                         }
                                     },
+                                    enabled = AutoCleaner.phase == AutoCleaner.Phase.IDLE,
                                     modifier = Modifier.fillMaxWidth().height(52.dp)
-                                ) { Text("Demander à Android de libérer les caches") }
+                                ) { Text(if (vm.hasA11y) "Vider le cache des applications" else "Demander à Android de libérer les caches") }
                                 Text(
                                     "Android décide ce qui peut être supprimé et peut demander ta confirmation. Aucun effacement ciblé d'une autre appli n'est possible sans intervention système.",
                                     style = MaterialTheme.typography.labelSmall,
@@ -627,13 +651,13 @@ private fun CacheScreen(vm: MainViewModel) {
                                     }
                                     Button(
                                         onClick = {
-                                            if (!vm.hasA11y) {
-                                                showA11y = true
-                                            } else if (!AutoCleaner.start(candidates)) {
-                                                vm.message = "Service pas prêt : désactive puis réactive SiryxCleaner dans Accessibilité."
+                                            when {
+                                                !vm.hasA11y -> showA11y = true
+                                                candidates.isEmpty() -> vm.message = "Aucune appli avec un cache d'au moins 2 Mo pour le moment."
+                                                AutoCleaner.service == null -> vm.message = "Service pas prêt : désactive puis réactive SiryxCleaner dans Accessibilité."
+                                                !AutoCleaner.start(candidates) -> vm.message = "Le nettoyage est déjà en cours."
                                             }
                                         },
-                                        enabled = candidates.isNotEmpty(),
                                         modifier = Modifier.fillMaxWidth().height(52.dp)
                                     ) { Text(if (vm.hasA11y) "Nettoyer en 1 clic" else "Activer le nettoyage 1 clic") }
                                 } else {
@@ -684,8 +708,12 @@ private fun AppRow(app: AppEntry, sub: String, right: @Composable () -> Unit, on
 
 @Composable
 private fun MediaRow(item: MediaItem, checked: Boolean, onToggle: () -> Unit) {
+    // v3.4 : un seul gestionnaire de clic (la ligne) ; case en lecture seule.
+    // Avant, ligne + case basculaient deux fois → impossible de cocher.
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth()
+            .background(if (checked) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent)
+            .clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Thumb(item.uri, Modifier.size(56.dp))
@@ -698,7 +726,7 @@ private fun MediaRow(item: MediaItem, checked: Boolean, onToggle: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Checkbox(checked = checked, onCheckedChange = { onToggle() })
+        Checkbox(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -728,8 +756,43 @@ private fun MediaListScreen(
     DetailScaffold(
         title, { vm.screen = Screen.HOME },
         bottomBar = {
-            if (sel.isNotEmpty()) {
-                BottomAction("Supprimer ${sel.size} élément(s) · ${formatBytes(selBytes)}") { a.deleteMedia(sel) }
+            // v3.4 : options toujours visibles (avant : le bouton n'apparaissait que
+            // si la sélection fonctionnait, ce qui ne se voyait jamais avec le bug de cases)
+            Surface(color = MaterialTheme.colorScheme.background, tonalElevation = 3.dp) {
+                Column(
+                    Modifier.fillMaxWidth().navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { sel = list.map { it.uri }.toSet() },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("Tout") }
+                        TextButton(onClick = { sel = emptySet() },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("Aucun") }
+                        TextButton(onClick = {
+                            val all = list.map { it.uri }.toSet()
+                            sel = (all - sel) + (sel - all)
+                        }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("Inverser") }
+                        Spacer(Modifier.weight(1f))
+                        Text("${sel.size} sélectionné(s)", style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.secondary)
+                    }
+                    Button(
+                        onClick = { a.deleteMedia(sel) },
+                        enabled = sel.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = Color.Black
+                        )
+                    ) { Text(if (sel.isEmpty()) "Coche des éléments pour les supprimer"
+                        else "Supprimer ${sel.size} élément(s) · ${formatBytes(selBytes)}", fontWeight = FontWeight.SemiBold) }
+                }
             }
         }
     ) { pad ->

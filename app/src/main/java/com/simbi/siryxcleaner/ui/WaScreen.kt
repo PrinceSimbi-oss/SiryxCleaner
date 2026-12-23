@@ -6,6 +6,8 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +16,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +36,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -131,9 +139,51 @@ fun WaScreen(vm: MainViewModel, a: Actions) {
     DetailScaffold(
         "Médias des applis", { vm.screen = Screen.HOME },
         bottomBar = {
-            if (selFiles.isNotEmpty()) {
-                BottomAction("Supprimer ${selFiles.size} fichiers · ${formatBytes(selFiles.sumOf { it.size })}") {
-                    confirm = selFiles
+            // v3.4 : dès qu'une case est cochée, les options s'affichent ici.
+            // Avant, le bouton de suppression était masqué derrière la sélection
+            // (et la sélection ne pouvait pas se faire : double bascule ligne+case).
+            Surface(color = MaterialTheme.colorScheme.background, tonalElevation = 3.dp) {
+                Column(
+                    Modifier.fillMaxWidth().navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { picked = picked + allVisible.map { it.docId } },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("Tout") }
+                        TextButton(onClick = { picked = emptySet() },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("Aucun") }
+                        TextButton(onClick = {
+                            val ids = allVisible.map { it.docId }.toSet()
+                            picked = (picked - ids) + (ids - picked)
+                        }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("Inverser") }
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            "${selFiles.size} sélectionné(s)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                    Button(
+                        onClick = { confirm = selFiles },
+                        enabled = selFiles.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = Color.Black
+                        )
+                    ) {
+                        Text(
+                            if (selFiles.isEmpty()) "Coche des fichiers pour les supprimer"
+                            else "Supprimer ${selFiles.size} fichiers · ${formatBytes(selFiles.sumOf { it.size })}",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }
@@ -241,12 +291,11 @@ fun WaScreen(vm: MainViewModel, a: Actions) {
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                // v3.4 : onCheckedChange=null → la case ne fait que refléter
+                                // l'état ; le clic est géré UNE seule fois par le parent.
                                 Checkbox(
                                     checked = vis.isNotEmpty() && vis.all { it.docId in picked },
-                                    onCheckedChange = { on ->
-                                        val ids = vis.map { it.docId }
-                                        picked = if (on) picked + ids else picked - ids.toSet()
-                                    },
+                                    onCheckedChange = null,
                                     enabled = vis.isNotEmpty()
                                 )
                                 Icon(
@@ -287,8 +336,14 @@ fun WaScreen(vm: MainViewModel, a: Actions) {
 @Composable
 private fun WaFileRow(tree: Uri, f: WaFile, checked: Boolean, onToggle: () -> Unit) {
     val uri = DocumentsContract.buildDocumentUriUsingTree(tree, f.docId)
+    // v3.4 : un seul gestionnaire de clic (la ligne). Avant, la Checkbox avait son
+    // propre onCheckedChange qui rappelait onToggle() : ligne + case basculaient
+    // deux fois → la case ne se cochait jamais. La case est donc en lecture seule
+    // (onCheckedChange=null) et reflète l'état ; la ligne cochée est surlignée.
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth()
+            .background(if (checked) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent)
+            .clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Thumb(uri, Modifier.size(48.dp))
@@ -304,6 +359,6 @@ private fun WaFileRow(tree: Uri, f: WaFile, checked: Boolean, onToggle: () -> Un
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Checkbox(checked = checked, onCheckedChange = { onToggle() })
+        Checkbox(checked = checked, onCheckedChange = null)
     }
 }

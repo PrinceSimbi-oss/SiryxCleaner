@@ -67,6 +67,8 @@ object AutoCleaner {
     fun abort() {
         handler.removeCallbacks(timeout)
         queue.clear()
+        current = null
+        currentLabel = ""
         phase = Phase.IDLE
     }
 
@@ -115,11 +117,30 @@ object AutoCleaner {
         }
     }
 
+    // Libellés de confirmation (boîte de dialogue système éventuelle après « Vider le cache »)
+    private val confirmLabels = listOf(
+        "OK", "Oui", "Vider", "Effacer", "Supprimer", "Clear cache", "Delete", "OK, clear"
+    )
+
     fun onEvent(s: CleanAccessibilityService) {
         val p = phase
         if (p == Phase.IDLE || p == Phase.SETTLE) return
         val root = s.rootInActiveWindow ?: return
         if (root.packageName?.toString() == s.packageName) return
+
+        // v3.4 : si une boîte de confirmation système est ouverte (ex. « Vider le cache ? »),
+        // on la valide pour que le nettoyage aboutisse vraiment, au lieu de rester bloqué.
+        val dlg = findClickable(root, listOf("Vider le cache ?", "Effacer le cache ?", "Clear cache?"))
+        if (dlg != null) {
+            val ok = findClickable(root, confirmLabels)
+            if (ok != null && ok.isEnabled) {
+                ok.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                phase = Phase.SETTLE
+                handler.removeCallbacks(timeout)
+                handler.postDelayed({ advance(true) }, 900)
+                return
+            }
+        }
 
         when (p) {
             Phase.OPEN_STORAGE -> {

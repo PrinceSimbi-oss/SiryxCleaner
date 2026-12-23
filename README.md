@@ -1,6 +1,6 @@
 # SiryxCleaner — nettoyeur Android 13+
 
-**Créé par Prince Simbi** · © 2027 Prince Simbi · Version **3.3** (code 8)
+**Créé par Prince Simbi** · © 2027 Prince Simbi · Version **3.4** (code 9)
 Portfolio : https://princesimbi.vercel.app
 
 Application de nettoyage Android (Android 13 et supérieur) : analyse du stockage,
@@ -10,10 +10,10 @@ applis inutilisées, fichiers temporaires et résidus, avec un **agent IA** int�
 toute suppression ou déplacement demande ton accord. L'agent accepte désormais
 aussi les **vocaux** (transcrits par Whisper) et les **images** (analyse vision).
 
-## Télécharger l'APK (version 3.3)
+## Télécharger l'APK (version 3.4)
 
-- **Release GitHub v3.3** : https://github.com/PrinceSimbi-oss/SiryxCleaner/releases/tag/v3.3
-  (fichier `SiryxCleaner-v3.3.apk` — installe-le directement sur ton téléphone)
+- **Release GitHub v3.4** : https://github.com/PrinceSimbi-oss/SiryxCleaner/releases/tag/v3.4
+  (fichier `SiryxCleaner-v3.4.apk` — installe-le directement sur ton téléphone)
 - Ou via **Actions → Build SiryxCleaner APK → Artifacts → SiryxCleaner-APK**
   (artefact valable 30 jours).
 
@@ -44,7 +44,32 @@ les images jointes sont envoyées au modèle vision uniquement à l'envoi.
 > Ce journal est maintenu à chaque nouvelle version : chaque entrée décrit
 > ce qui a été ajouté ou corrigé dans la version concernée.
 
-### Version 3.3 — Barre de saisie refaite + bon modèle vision *(actuelle)*
+### Version 3.4 — Cases qui se cochent enfin + cache vraiment nettoyé *(actuelle)*
+
+- **Cases à cocher réparées partout** : dans « Médias des applis » (WhatsApp, Telegram…),
+  les gros fichiers, les doublons, l’analyse « Autres » et les résultats de l’agent,
+  la ligne et sa case basculaient **deux fois** au même appui (la ligne gérait le clic
+  et la case rappelait la même bascule) : la sélection s’annulait aussitôt, impossible
+  de cocher. Désormais un seul gestionnaire de clic par ligne, case en lecture seule,
+  et **ligne surlignée** quand elle est cochée.
+- **Options toujours visibles** : en bas de chaque écran à cases, on voit en permanence
+  **Tout / Aucun / Inverser**, le nombre d’éléments sélectionnés et le bouton
+  **Supprimer** (désactivé avec le texte « Coche des éléments… » tant qu’il n’y a rien
+  de coché). Avant, le bouton n’apparaissait qu’après une sélection… qui ne pouvait
+  jamais se faire à cause du bug ci-dessus.
+- **Bouton cache qui nettoie vraiment** : l’écran « Cache des applications » lance
+  désormais, quand l’accessibilité est active, le **nettoyage appli par appli**
+  (ouverture des réglages de chaque appli → « Stockage » → « Vider le cache »),
+  avec progression et bouton Arrêter. Le moteur confirme aussi les boîtes de
+  dialogue système (« Vider le cache ? ») quand elles apparaissent. Sans
+  accessibilité, le bouton tente l’écran système global puis guide vers
+  l’activation du nettoyage 1 clic au lieu de ne rien faire. Message clair si le
+  service n’est pas prêt ou s’il n’y a aucun candidat.
+- **Accessibilité** : le dialogue guidé « paramètre restreint » reste affiché tant
+  que le service n’est pas actif, avec les boutons directs vers Accessibilité et
+  vers les Infos de SiryxCleaner (⋮ → « Autoriser les paramètres restreints »).
+
+### Version 3.3 — Barre de saisie refaite + bon modèle vision
 
 - **Barre de saisie du chat IA entièrement refaite** : une **seule frame bordée** qui
   prend toute la largeur horizontale. À l’intérieur, en haut à gauche : les boutons

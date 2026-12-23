@@ -609,7 +609,8 @@ private fun FoundRow(m: ChatMsg, f: FoundFile, ctx: Context, onCopy: () -> Unit)
             Modifier.fillMaxWidth().clickable { if (on) m.selected.remove(f.path) else m.selected.add(f.path) },
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Checkbox(checked = on, onCheckedChange = { if (on) m.selected.remove(f.path) else m.selected.add(f.path) })
+            // v3.4 : case en lecture seule, la ligne gère le clic (une seule bascule)
+            Checkbox(checked = on, onCheckedChange = null)
             Column(Modifier.weight(1f)) {
                 Text(
                     (if (f.isDir) "📁 " else "") + f.path.substringAfterLast('/'),

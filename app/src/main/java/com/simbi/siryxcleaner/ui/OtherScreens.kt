@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,11 +23,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -100,8 +103,47 @@ fun OtherScreen(vm: MainViewModel, a: Actions) {
     DetailScaffold(
         "Analyse « Autres »", { vm.screen = Screen.HOME },
         bottomBar = {
-            if (totalChosen > 0L) {
-                BottomAction("Supprimer ${formatBytes(totalChosen)}") { confirm = chosenJunk to chosenRes }
+            // v3.4 : options toujours visibles, même avant toute sélection
+            Surface(color = MaterialTheme.colorScheme.background, tonalElevation = 3.dp) {
+                Column(
+                    Modifier.fillMaxWidth().navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = {
+                            selJunk = report?.junk?.map { it.path }?.toSet()
+                            selResidual = residual.map { it.docId }.toSet()
+                        }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("Tout") }
+                        TextButton(onClick = { selJunk = emptySet(); selResidual = emptySet() },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("Aucun") }
+                        TextButton(onClick = {
+                            val allJ = report?.junk?.map { it.path }?.toSet().orEmpty()
+                            selJunk = (allJ - picked) + (picked intersect allJ)
+                            val allR = residual.map { it.docId }.toSet()
+                            selResidual = (allR - selResidual) + (selResidual intersect allR)
+                        }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("Inverser") }
+                        Spacer(Modifier.weight(1f))
+                        Text("${chosenJunk.size + chosenRes.size} sélectionné(s)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.secondary)
+                    }
+                    Button(
+                        onClick = { confirm = chosenJunk to chosenRes },
+                        enabled = totalChosen > 0L,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = Color.Black
+                        )
+                    ) { Text(if (totalChosen == 0L) "Coche des éléments pour les supprimer"
+                        else "Supprimer ${formatBytes(totalChosen)}", fontWeight = FontWeight.SemiBold) }
+                }
             }
         }
     ) { pad ->
@@ -238,10 +280,8 @@ fun OtherScreen(vm: MainViewModel, a: Actions) {
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    Checkbox(checked = allChecked, onCheckedChange = {
-                                        selJunk = if (allChecked) picked - list.map { x -> x.path }.toSet()
-                                        else picked + list.map { x -> x.path }
-                                    })
+                                    // v3.4 : case en lecture seule (le parent gère le clic, une seule bascule)
+                                    Checkbox(checked = allChecked, onCheckedChange = null)
                                 }
                                 Text(
                                     t.hint,
@@ -325,9 +365,8 @@ fun OtherScreen(vm: MainViewModel, a: Actions) {
                                         Text(formatBytes(r.size), style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    Checkbox(checked = r.docId in selResidual, onCheckedChange = {
-                                        selResidual = if (r.docId in selResidual) selResidual - r.docId else selResidual + r.docId
-                                    })
+                                    // v3.4 : case en lecture seule (la ligne gère le clic, une seule bascule)
+                                    Checkbox(checked = r.docId in selResidual, onCheckedChange = null)
                                 }
                             }
                         }
@@ -387,7 +426,7 @@ fun AboutScreen(vm: MainViewModel) {
                     fontWeight = FontWeight.ExtraBold
                 )
             }
-            item { Text("Version 3.3", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text("Version 3.4", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             item {
                 GlassCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
