@@ -13,8 +13,8 @@ android {
         applicationId = "com.simbi.siryxcleaner"
         minSdk = 33          // Android 13 minimum
         targetSdk = 35
-        versionCode = 7
-        versionName = "3.2"
+        versionCode = 8
+        versionName = "3.3"
     }
 
     buildTypes {
@@ -45,5 +45,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
+    // v3.3 : vraies icônes Material (micro, image, appareil photo, stop) dans le chat IA
+    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
 }

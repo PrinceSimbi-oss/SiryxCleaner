@@ -74,8 +74,21 @@ Le nettoyage reste sur le téléphone. L'app demande maintenant l'autorisation I
   l'image apparaît dans ta bulle.
 - Le modèle **Orphee** (synthèse vocale Groq) n'est pas utilisé pour la transcription :
   il lit du texte à voix haute, il ne transcrit pas l'audio. Whisper fait la transcription.
-- Historique complet des versions (1.x → 3.2) : voir la section « Historique des
+- Historique complet des versions (1.x → 3.3) : voir la section « Historique des
   versions » du README du dépôt GitHub.
+
+## Version 3.3 — Barre de saisie refaite + bon modèle vision
+**Créé par Prince Simbi** · Portfolio : https://princesimbi.vercel.app
+
+- **Barre de saisie du chat IA** : une seule frame bordée pleine largeur. En haut à
+  gauche dans la frame : boutons **+** et **micro** en vraies icônes Material (plus
+  d’emojis). En dessous : champ sans bordure interne, petite police (14 sp), bouton
+  Envoyer à droite. Le choix Galerie/Photo s’ouvre avec une animation douce.
+- **Analyse d’images corrigée** : sur Groq, l’image est envoyée au modèle vision
+  officiel **`qwen/qwen3.8-27b`** (texte + image), et non plus au modèle texte
+  `gpt-oss-120b` qui refusait les images (erreur 400). Repli automatique prévu.
+  Sur xAI, le modèle Grok principal est utilisé. Le modèle vision reste réglable
+  dans Réglages → Agent IA → options avancées.
 
 ## Versions 1.x — Premières bases
 - Création de SiryxCleaner (Android 13+) : analyse du stockage, gros fichiers,

@@ -22,9 +22,13 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -54,9 +58,14 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,6 +83,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -99,6 +110,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.simbi.siryxcleaner.MainViewModel
 import com.simbi.siryxcleaner.Screen
@@ -308,86 +320,77 @@ fun AgentScreen(vm: MainViewModel) {
                             }
                         }
                     }
-                    // Choix de pièce jointe : galerie ou appareil photo
-                    if (showAttach) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedButton(onClick = {
-                                showAttach = false
-                                imageLauncher.launch("image/*")
-                            }) { Text("🖼️ Galerie") }
-                            OutlinedButton(onClick = {
-                                showAttach = false
-                                cameraLauncher.launch(null)
-                            }) { Text("📷 Photo") }
-                        }
-                    }
-                    Row(
-                        // Correctif v3.1 (point 1) : UN SEUL padding système.
-                        // Avant : navigationBarsPadding() + imePadding() s'additionnaient quand le
-                        // clavier sortait → grand vide entre le clavier et le champ de saisie.
-                        // imePadding() seul vaut max(barre de navigation, clavier) : la barre reste
-                        // collée au clavier, sans espace vide, et ne remonte pas « au-dessus ».
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.Bottom
+                    // ---- v3.3 : UNE SEULE FRAME bordée, pleine largeur horizontale.
+                    // En haut à gauche (dans la frame) : boutons + (image) et micro, en vraies
+                    // icônes Material. En dessous : champ sans bordure interne + Envoyer à droite.
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
                     ) {
-                        // Bouton pièce jointe (image) — v3.2
-                        Box(
-                            Modifier.size(48.dp).clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable { showAttach = !showAttach },
-                            contentAlignment = Alignment.Center
-                        ) { Text("➕", style = MaterialTheme.typography.titleMedium) }
-                        Spacer(Modifier.width(8.dp))
-                        // Bouton micro (vocal) — v3.2 : appui = démarrer, réappui = transcrire
-                        Box(
-                            Modifier.size(48.dp).clip(CircleShape)
-                                .background(if (vm.recording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable {
-                                    if (vm.transcribing) return@clickable
-                                    if (vm.recording) {
-                                        vm.toggleRecording() // arrête → transcription → champ
-                                    } else {
-                                        val granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                                        if (granted) vm.toggleRecording() else micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (vm.transcribing) {
-                                CircularProgressIndicator(Modifier.size(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            } else {
-                                Text(if (vm.recording) "⏹️" else "🎙️", style = MaterialTheme.typography.titleMedium)
+                        AnimatedVisibility(visible = showAttach,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()) {
+                            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { showAttach = false; imageLauncher.launch("image/*") },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                                    Icon(Icons.Rounded.Image, null, Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Galerie", fontSize = 13.sp)
+                                }
+                                OutlinedButton(onClick = { showAttach = false; cameraLauncher.launch(null) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                                    Icon(Icons.Rounded.PhotoCamera, null, Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Photo", fontSize = 13.sp)
+                                }
                             }
                         }
-                        Spacer(Modifier.width(8.dp))
-                        OutlinedTextField(
-                            value = input,
-                            onValueChange = { input = it },
-                            modifier = Modifier.weight(1f),
-                            placeholder = { Text(if (vm.recording) "Parle… puis réappuie sur 🎙️" else "Écris, dicte 🎙️ ou joins une image ➕") },
-                            shape = RoundedCornerShape(24.dp),
-                            maxLines = 4
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Box(
-                            Modifier.size(52.dp).clip(CircleShape).background(BrandBrush).clickable {
-                                if (vm.agentBusy) {
-                                    vm.stopAgent()
-                                } else if (input.isNotBlank() || vm.pendingImage != null) {
-                                    vm.askAgent(input)
-                                    input = ""
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { showAttach = !showAttach }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Rounded.Add, contentDescription = "Joindre une image", Modifier.size(22.dp))
+                            }
+                            IconButton(onClick = {
+                                if (vm.transcribing) return@IconButton
+                                if (vm.recording) vm.toggleRecording()
+                                else {
+                                    val g = ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                                    if (g) vm.toggleRecording() else micLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                 }
-                            },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                if (vm.agentBusy) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.Send,
-                                contentDescription = if (vm.agentBusy) "Arrêter" else "Envoyer",
-                                tint = Color.White
-                            )
+                            }, modifier = Modifier.size(36.dp)) {
+                                if (vm.transcribing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                else Icon(if (vm.recording) Icons.Rounded.Stop else Icons.Rounded.Mic,
+                                    contentDescription = if (vm.recording) "Arrêter et transcrire" else "Dicter un vocal",
+                                    tint = if (vm.recording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(22.dp))
+                            }
+                            if (vm.recording) Text("Enregistrement… réappuie sur le micro pour transcrire",
+                                fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                            TextField(value = input, onValueChange = { input = it },
+                                modifier = Modifier.weight(1f),
+                                placeholder = { Text(if (vm.recording) "Parle…" else "Écris ton message…", fontSize = 14.sp) },
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                                maxLines = 4,
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    disabledContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent))
+                            Box(Modifier.size(40.dp).clip(CircleShape).background(BrandBrush).clickable {
+                                if (vm.agentBusy) vm.stopAgent()
+                                else if (input.isNotBlank() || vm.pendingImage != null) { vm.askAgent(input); input = "" }
+                            }, contentAlignment = Alignment.Center) {
+                                Icon(if (vm.agentBusy) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.Send,
+                                    contentDescription = if (vm.agentBusy) "Arrêter" else "Envoyer",
+                                    tint = Color.White, modifier = Modifier.size(20.dp))
+                            }
                         }
                     }
                 }
@@ -737,15 +740,15 @@ fun AgentSettingsScreen(vm: MainViewModel) {
                             // ---- v3.2 : modèle d'analyse d'images (vision)
                             Text("🖼️ Analyse d'images (vision)", fontWeight = FontWeight.SemiBold)
                             Text(
-                                "Quand tu joins une image ➕, elle est analysée par ce modèle. Vide = le modèle principal (Grok voit les images ; sur Groq, choisis un modèle vision quand il est disponible).",
+                                "Quand tu joins une image, elle est analysée par ce modèle. Vide = automatique : sur Groq, qwen/qwen3.8-27b (le modèle vision officiel Groq, texte + image) ; sur xAI, le modèle Grok principal. Le modèle texte (gpt-oss) ne voit pas les images.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             OutlinedTextField(
                                 value = visionModel,
                                 onValueChange = { visionModel = it },
-                                label = { Text("Modèle vision (vide = modèle principal)") },
-                                placeholder = { Text(vm.agentCfg.model) },
+                                label = { Text("Modèle vision (vide = automatique)") },
+                                placeholder = { Text(if (vm.agentCfg.baseUrl.contains("groq")) "qwen/qwen3.8-27b" else vm.agentCfg.model) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )

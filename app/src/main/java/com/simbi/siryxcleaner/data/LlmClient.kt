@@ -35,11 +35,26 @@ object LlmClient {
         return if (isGroq(s)) "whisper-large-v3-turbo" else "whisper-large-v3-turbo"
     }
 
-    /** Modèle vision utilisé si l'utilisateur n'en a pas choisi un autre (vide = modèle principal). */
+    /**
+     * Modèle vision utilisé si l'utilisateur n'en a pas choisi un autre.
+     * Correctif v3.3 : sur Groq, le modèle principal (openai/gpt-oss-120b) est un modèle
+     * TEXTE SEUL : il rejette les images (« messages[2].content must be a string », erreur 400
+     * vue sur la capture de Prince Simbi). Le bon modèle vision Groq, d'après la doc officielle
+     * (console.groq.com/docs/vision) et la capture de sa console, est qwen/qwen3.8-27b
+     * (texte + image). Côté xAI, Grok voit les images : on garde le modèle principal.
+     */
     fun defaultVisionModel(s: AgentSettings): String {
         val custom = s.visionModel.trim()
         if (custom.isNotBlank()) return custom
-        return s.model.trim()
+        return if (isGroq(s)) "qwen/qwen3.8-27b" else s.model.trim()
+    }
+
+    /** Modèles vision de secours essayés si le premier choix refuse l'image. */
+    fun visionFallbacks(s: AgentSettings): List<String> {
+        val first = defaultVisionModel(s)
+        val rest = if (isGroq(s)) listOf("qwen/qwen3.8-27b", "meta-models/muse-spark-open")
+        else listOf(s.model.trim())
+        return (listOf(first) + rest).filter { it.isNotBlank() }.distinct()
     }
 
     /**
@@ -171,17 +186,21 @@ object LlmClient {
             }
         }
         msgs.put(JSONObject().put("role", "user").put("content", content))
-        val visionCfg = s.copy(model = vision)
-        return try {
-            chatOnce(visionCfg, msgs, null)
-        } catch (e: Exception) {
-            // Le modèle principal ne voit peut-être pas les images : dernier essai avec lui en texte seul
-            // n'a pas de sens (il ne verrait rien) → on explique clairement.
-            throw IllegalStateException(
-                "Le modèle vision « $vision » n'a pas accepté l'image (${e.message?.take(160)}). " +
-                    "Choisis un modèle qui voit les images dans Réglages → Agent IA → Modèle d'analyse d'images."
-            )
+        // Correctif v3.3 : on essaie le modèle vision dans l'ordre (Groq : qwen/qwen3.8-27b
+        // d'abord, jamais le modèle texte gpt-oss). Repli automatique sur le suivant si refus.
+        val candidates = visionFallbacks(s)
+        var last: Exception? = null
+        for (cand in candidates) {
+            try {
+                return chatOnce(s.copy(model = cand), msgs, null)
+            } catch (e: Exception) {
+                last = e
+            }
         }
+        throw IllegalStateException(
+            "Le modèle vision « $vision » n'a pas accepté l'image (${last?.message?.take(160)}). " +
+                "Choisis un modèle qui voit les images dans Réglages → Agent IA → Modèle d'analyse d'images."
+        )
     }
 
     private fun chatOnce(s: AgentSettings, messages: JSONArray, tools: JSONArray?): Reply {

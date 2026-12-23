@@ -1,6 +1,6 @@
 # SiryxCleaner — nettoyeur Android 13+
 
-**Créé par Prince Simbi** · © 2027 Prince Simbi · Version **3.2** (code 7)
+**Créé par Prince Simbi** · © 2027 Prince Simbi · Version **3.3** (code 8)
 Portfolio : https://princesimbi.vercel.app
 
 Application de nettoyage Android (Android 13 et supérieur) : analyse du stockage,
@@ -10,10 +10,10 @@ applis inutilisées, fichiers temporaires et résidus, avec un **agent IA** int�
 toute suppression ou déplacement demande ton accord. L'agent accepte désormais
 aussi les **vocaux** (transcrits par Whisper) et les **images** (analyse vision).
 
-## Télécharger l'APK (version 3.2)
+## Télécharger l'APK (version 3.3)
 
-- **Release GitHub v3.2** : https://github.com/PrinceSimbi-oss/SiryxCleaner/releases/tag/v3.2
-  (fichier `SiryxCleaner-v3.2.apk` — installe-le directement sur ton téléphone)
+- **Release GitHub v3.3** : https://github.com/PrinceSimbi-oss/SiryxCleaner/releases/tag/v3.3
+  (fichier `SiryxCleaner-v3.3.apk` — installe-le directement sur ton téléphone)
 - Ou via **Actions → Build SiryxCleaner APK → Artifacts → SiryxCleaner-APK**
   (artefact valable 30 jours).
 
@@ -44,7 +44,25 @@ les images jointes sont envoyées au modèle vision uniquement à l'envoi.
 > Ce journal est maintenu à chaque nouvelle version : chaque entrée décrit
 > ce qui a été ajouté ou corrigé dans la version concernée.
 
-### Version 3.2 — Vocaux Whisper + analyse d'images *(actuelle)*
+### Version 3.3 — Barre de saisie refaite + bon modèle vision *(actuelle)*
+
+- **Barre de saisie du chat IA entièrement refaite** : une **seule frame bordée** qui
+  prend toute la largeur horizontale. À l’intérieur, en haut à gauche : les boutons
+  **+** (image) et **micro** en **vraies icônes Material** (plus d’emojis), avec le
+  choix Galerie/Photo animé juste au-dessus. En dessous : le champ de saisie **sans
+  bordure interne**, en **petite police (14 sp)**, et le bouton **Envoyer à droite**.
+  Le contour appartient uniquement à la frame, ce qui donne l’impression d’un seul bloc.
+- **Correction du modèle vision (erreur 400 corrigée)** : sur Groq, l’image partait au
+  modèle texte `openai/gpt-oss-120b`, qui ne sait pas lire les images
+  (« messages[2].content must be a string »). Désormais, Groq utilise automatiquement
+  **`qwen/qwen3.8-27b`** — le modèle vision officiel Groq (texte + image, d’après la
+  documentation Groq et la console du créateur) — avec un repli automatique sur
+  `meta-models/muse-spark-open` si besoin. Sur xAI, le modèle Grok principal (qui voit
+  les images) est conservé. Le réglage « Modèle vision » reste modifiable manuellement.
+- Dépendance ajoutée : `material-icons-extended` pour les vraies icônes micro, plus,
+  image, appareil photo et stop.
+
+### Version 3.2 — Vocaux Whisper + analyse d'images
 
 - **🎙️ Vocaux pour l'agent IA** : nouveau bouton micro dans le chat. Tu parles,
   tu réappuies sur le micro : l'audio est envoyé au **modèle de transcription**
